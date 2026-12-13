@@ -1,0 +1,12 @@
+# Accepted findings for the OpenCode comment workflow.
+# Re-check before the expiry date: remove the exception once the workflow no
+# longer needs it, or renew it with a fresh reason.
+ignores:
+  - rule: dangerous-triggers
+    file: .github/workflows/opencode.yml
+    reason: >-
+      issue_comment is the feature trigger. The job runs only for
+      OWNER/MEMBER/COLLABORATOR comments (author_association gate), checks out
+      the default branch with persist-credentials: false, and disables session
+      sharing.
+    expires: "2027-06-30"
