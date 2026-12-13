@@ -1,0 +1,142 @@
+min_version = "2026.12.3"
+
+[settings]
+experimental = true
+lockfile = true
+
+[tools]
+node = "26.14.0"
+pnpm = "12.26.0"
+hk = "2.15.0"
+pitchfork = "2.37.0"
+shellcheck = "0.12.0"
+jactionlint = "2.7.1"
+hadolint = "2.15.1"
+betterleaks = "1.10.1"
+osv-scanner = "2.7.1"
+"github:agent-sh/agnix" = "0.64.1"
+
+[env]
+TZ = "UTC"
+NODE_ENV = "development"
+
+[hooks]
+enter = { task = "setup" }
+postinstall = { task = "setup" }
+
+[daemons.api]
+run = "pnpm --filter @booking/api dev"
+ready_port = 3000
+
+[daemons.web]
+run = "pnpm --filter @booking/web dev"
+ready_port = 5173
+
+[tasks.setup]
+description = "Установить зависимости workspace"
+run = "node scripts/setup.mjs"
+
+[tasks.codegen]
+description = "Сгенерировать OpenAPI и клиент из TypeSpec"
+run = "pnpm codegen"
+
+[tasks."verify:codegen"]
+description = "Проверить, что сгенерированные артефакты не устарели"
+run = "node scripts/verify-codegen.mjs"
+
+[tasks.lint]
+description = "ESLint, Prettier и проверка конфигурации hk"
+run = ["hk validate", "pnpm lint"]
+
+[tasks.typecheck]
+description = "Проверить типы во всех пакетах"
+run = "pnpm typecheck"
+
+[tasks.test]
+description = "Запустить unit и integration тесты"
+run = "pnpm test"
+
+[tasks."test:watch"]
+run = "pnpm --filter @booking/api test:watch"
+
+[tasks.build]
+description = "Собрать API и web"
+depends = ["codegen"]
+run = "pnpm build"
+
+[tasks.smoke]
+description = "Прогнать smoke-тест собранного приложения"
+depends = ["build"]
+run = "node scripts/smoke.mjs"
+
+[tasks.verify]
+description = "Линтер, типы и тесты"
+run = ["mise run lint", "mise run typecheck", "mise run test"]
+
+[tasks."lint:workflows"]
+description = "Проверить GitHub Actions через jactionlint"
+run = "node scripts/lint-workflows.mjs"
+
+[tasks."lint:docker"]
+description = "Проверить Dockerfile через Hadolint"
+run = "hadolint Dockerfile"
+
+[tasks.secrets]
+description = "Проверить git-историю на секреты через Betterleaks"
+run = "betterleaks git . --no-banner --no-color"
+
+[tasks.knip]
+description = "Найти неиспользуемые файлы, экспорты и зависимости"
+run = "pnpm exec knip"
+
+[tasks.deps]
+description = "Проверить единые версии зависимостей через syncpack"
+run = "pnpm exec syncpack lint"
+
+[tasks.agnix]
+description = "Проверить AGENTS.md и agent-конфигурацию"
+run = "agnix . --strict"
+
+[tasks.audit]
+description = "Проверить зависимости на известные уязвимости через OSV-Scanner"
+run = "osv-scanner scan source -L pnpm-lock.yaml --config osv-scanner.toml"
+
+[tasks.check]
+description = "Полная проверка: codegen, drift, линтеры, типы, тесты, безопасность, build, smoke"
+depends = ["setup"]
+run = [
+  "mise run codegen",
+  "mise run verify:codegen",
+  "mise run verify",
+  "mise run knip",
+  "mise run deps",
+  "mise run lint:workflows",
+  "mise run lint:docker",
+  "mise run secrets",
+  "mise run agnix",
+  "mise run audit",
+  "mise run build",
+  "mise run smoke",
+]
+
+[tasks.dev]
+description = "Запустить API и web через mise daemons"
+daemons = ["api", "web"]
+run = "echo API: http://127.0.0.1:3000  Web: http://127.0.0.1:5173"
+
+[tasks.hooks]
+description = "Установить Git hooks через hk"
+run = "hk install --mise"
+
+[tasks.format]
+description = "Отформатировать репозиторий Prettier"
+run = "pnpm format"
+
+[tasks."docker:build"]
+run = "docker build -t call-booking ."
+
+[tasks."docker:up"]
+run = "docker compose up --build -d"
+
+[tasks."docker:down"]
+run = "docker compose down"

@@ -1,0 +1,379 @@
+openapi: 3.0.0
+info:
+  title: Call Booking API
+  version: 1.0.0
+tags: []
+paths:
+  /api/bookings:
+    post:
+      operationId: createBooking
+      summary: Записаться на звонок
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '409':
+          description: The request conflicts with the current state of the server.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBookingInput'
+  /api/bookings/{id}:
+    get:
+      operationId: getBooking
+      summary: Запись по id
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /api/health:
+    get:
+      operationId: getHealth
+      summary: Проверка живости сервиса
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+  /api/meeting-types:
+    get:
+      operationId: getMeetingTypes
+      summary: Список типов звонков
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MeetingType'
+    post:
+      operationId: createMeetingType
+      summary: Создать тип звонка
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingType'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MeetingTypeInput'
+  /api/meeting-types/{id}:
+    get:
+      operationId: getMeetingType
+      summary: Тип звонка по id
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingType'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /api/meeting-types/{id}/availability:
+    get:
+      operationId: getAvailability
+      summary: Свободные слоты на ближайшие 14 дней
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Availability'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /api/owner:
+    get:
+      operationId: getOwner
+      summary: Профиль организатора календаря
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Owner'
+  /api/owner/bookings/upcoming:
+    get:
+      operationId: getUpcomingBookings
+      summary: Предстоящие записи организатора
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Booking'
+components:
+  schemas:
+    Availability:
+      type: object
+      required:
+        - meetingTypeId
+        - timeZone
+        - from
+        - to
+        - days
+      properties:
+        meetingTypeId:
+          type: string
+        timeZone:
+          type: string
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/DayAvailability'
+    Booking:
+      type: object
+      required:
+        - id
+        - meetingTypeId
+        - meetingTypeTitle
+        - durationMinutes
+        - start
+        - end
+        - createdAt
+      properties:
+        id:
+          type: string
+        meetingTypeId:
+          type: string
+        meetingTypeTitle:
+          type: string
+        durationMinutes:
+          $ref: '#/components/schemas/DurationMinutes'
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+    CreateBookingInput:
+      type: object
+      required:
+        - meetingTypeId
+        - start
+      properties:
+        meetingTypeId:
+          type: string
+        start:
+          type: string
+          format: date-time
+    DayAvailability:
+      type: object
+      required:
+        - date
+        - slots
+      properties:
+        date:
+          type: string
+          format: date
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/Slot'
+    DurationMinutes:
+      type: number
+      enum:
+        - 15
+        - 30
+        - 60
+    HealthStatus:
+      type: object
+      required:
+        - status
+        - timestamp
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+        timestamp:
+          type: string
+          format: date-time
+    MeetingType:
+      type: object
+      required:
+        - id
+        - title
+        - description
+        - durationMinutes
+        - createdAt
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        durationMinutes:
+          $ref: '#/components/schemas/DurationMinutes'
+        createdAt:
+          type: string
+          format: date-time
+    MeetingTypeInput:
+      type: object
+      required:
+        - title
+        - description
+        - durationMinutes
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 500
+        durationMinutes:
+          $ref: '#/components/schemas/DurationMinutes'
+    Owner:
+      type: object
+      required:
+        - id
+        - name
+        - timeZone
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        timeZone:
+          type: string
+    ProblemCode:
+      type: string
+      enum:
+        - VALIDATION_ERROR
+        - MEETING_TYPE_NOT_FOUND
+        - BOOKING_NOT_FOUND
+        - SLOT_TAKEN
+        - OUTSIDE_WINDOW
+        - OUTSIDE_WORKING_HOURS
+        - INVALID_SLOT_ALIGNMENT
+        - INVALID_DURATION
+        - NOT_FOUND
+        - INTERNAL_ERROR
+    ProblemDetails:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - code
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        code:
+          $ref: '#/components/schemas/ProblemCode'
+    Slot:
+      type: object
+      required:
+        - start
+        - end
+      properties:
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+servers:
+  - url: http://localhost:3000
+    description: Local development
+    variables: {}

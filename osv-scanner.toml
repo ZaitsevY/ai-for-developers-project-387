@@ -1,0 +1,10 @@
+# TypeSpec 1.18 imports tar/extract, a subpath removed in tar 8. There is no
+# patched tar 7.x release, so the transitive dependency stays on tar 7.5.24.
+# Re-check when @typespec/compiler updates its tar dependency.
+[[PackageOverrides]]
+name = "tar"
+version = "7.5.24"
+ecosystem = "npm"
+vulnerability.ignore = true
+effectiveUntil = 2027-01-31
+reason = "TypeSpec 1.18 imports tar/extract, which tar 8 removed; no fixed tar 7.x exists."

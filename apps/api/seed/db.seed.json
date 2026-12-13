@@ -1,0 +1,38 @@
+{
+  "owner": {
+    "id": "owner-1",
+    "name": "Анна Смирнова",
+    "timeZone": "Europe/Moscow"
+  },
+  "meetingTypes": [
+    {
+      "id": "mt-intro-30",
+      "title": "Знакомство",
+      "description": "Короткий созвон, чтобы обсудить задачу и понять, чем я могу помочь.",
+      "durationMinutes": 30,
+      "createdAt": "2026-01-01T09:00:00.000Z"
+    },
+    {
+      "id": "mt-project-30",
+      "title": "Обсуждение проекта",
+      "description": "Разбираем детали проекта, сроки и следующий шаг.",
+      "durationMinutes": 30,
+      "createdAt": "2026-01-02T09:00:00.000Z"
+    },
+    {
+      "id": "mt-consult-60",
+      "title": "Консультация",
+      "description": "Часовой звонок для глубокого разбора вопроса.",
+      "durationMinutes": 60,
+      "createdAt": "2026-01-03T09:00:00.000Z"
+    },
+    {
+      "id": "mt-quick-15",
+      "title": "Быстрый вопрос",
+      "description": "Пятнадцать минут на один короткий вопрос.",
+      "durationMinutes": 15,
+      "createdAt": "2026-01-04T09:00:00.000Z"
+    }
+  ],
+  "bookings": []
+}

@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Install tools from mise
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+
+      - name: Run the same checks as local development
+        run: mise run check
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build image
+        run: docker build --tag call-booking:ci .
+
+      - name: Run container on a non-default PORT and verify it serves the app
+        env:
+          PORT: "8080"
+        run: |
+          docker run --detach --name call-booking-ci --env PORT="$PORT" --publish "$PORT:$PORT" call-booking:ci
+          for _ in $(seq 1 30); do
+            if curl -fsS "http://127.0.0.1:$PORT/api/health" >/dev/null \
+              && curl -fsS "http://127.0.0.1:$PORT/" -o /tmp/index.html \
+              && grep -q 'id="root"' /tmp/index.html; then
+              echo "Container is healthy on port $PORT"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Container did not become healthy"
+          docker logs call-booking-ci
+          exit 1
+
+      - name: Stop container
+        if: always()
+        run: docker rm -f call-booking-ci || true

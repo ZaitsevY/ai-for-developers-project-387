@@ -1,29 +1,277 @@
 # Календарь звонков (продолжение)
 
-
 [![hexlet-check](https://github.com/ZaitsevY/ai-for-developers-project-387/actions/workflows/hexlet-check.yml/badge.svg)](https://github.com/ZaitsevY/ai-for-developers-project-387/actions)
 
-Интегрируйте работу агентов в GitHub проект
+Учебный fullstack-проект Хекслета: календарь записи на звонки без регистрации. Организатор
+создаёт типы звонков, гость выбирает свободный слот на ближайшие две недели и бронирует
+время. Контракт API описан на TypeSpec, из него генерируются OpenAPI-спецификация и
+типизированный клиент для фронтенда.
 
-Учебный проект Хекслета: https://ru.hexlet.io/programs/ai-for-developers
-Как это должно работать: https://files.hexlet.app/a/2ipc5m
+Репозиторий продолжает первый проект: интегрируем работу агентов в GitHub-процесс —
+задачи ведутся в issues, изменения проходят через `mise run check` и CI.
+
+- Учебная программа: https://ru.hexlet.io/programs/ai-for-developers
+- Исходная спецификация: https://files.hexlet.app/a/2ipc5m
+- Решения первого проекта: https://github.com/ZaitsevY/ai-for-developers-project-386
+
+## Возможности
+
+- Один предопределённый организатор календаря, без авторизации.
+- Создание типов звонков: название, описание, длительность 15 / 30 / 60 минут.
+- Кабинет организатора: предстоящие записи и управление типами звонков.
+- Запись гостя без регистрации: выбор типа звонка, дня и свободного слота.
+- Окно бронирования: с завтрашнего дня на 14 календарных дней включительно.
+- Рабочие часы: 09:00–18:00 по Москве, слоты выровнены по длительности типа звонка.
+- Глобальный запрет пересечений: учитываются все типы звонков, частичные пересечения
+  запрещены, встык — разрешено.
+- Данные хранятся в JSON-файле, запись атомарная, одновременные заявки обрабатываются
+  последовательно.
+- Интерфейс на русском языке, время отображается в часовом поясе `Europe/Moscow`.
+- Коммиты оформляются по Conventional Commits и проверяются Git-hook'ом.
 
 ## Стек
 
-- Разное
+| Слой        | Технологии                                                                                       |
+| ----------- | ------------------------------------------------------------------------------------------------ |
+| Контракт    | TypeSpec 1.18, `@typespec/openapi3`, OpenAPI 3.0                                                 |
+| SDK         | Orval 8.51, fetch-клиент, Zod-схемы, кастомный mutator                                           |
+| API         | Node.js 26, TypeScript 5.9, Fastify 5, Zod 4, lowdb 7, async-mutex                               |
+| Frontend    | React 19, Vite 8, React Router 8, TanStack Query 5, Tailwind CSS 4, shadcn/ui, React Hook Form 7 |
+| Инструменты | mise, pnpm 12, Vitest 5, ESLint 10, Prettier 3, hk, pitchfork                                    |
+| Качество    | Knip, syncpack, jactionlint, Hadolint, Betterleaks, OSV-Scanner, agnix, Renovate                 |
+| Доставка    | Docker (multi-stage), Docker Compose, GitHub Actions                                             |
 
-## Установка
+## Структура репозитория
 
-<!-- Опишите установку: клонирование, зависимости, переменные окружения -->
+```text
+.
+├── apps
+│   ├── api                 # Fastify API, доменная логика, тесты, seed
+│   └── web                 # React SPA
+├── packages
+│   ├── api-spec            # TypeSpec-контракт и сгенерированный OpenAPI
+│   └── api-client          # сгенерированный SDK и Zod-схемы
+├── scripts                 # setup, verify-codegen, lint-workflows, smoke
+├── docs                    # архитектура, quality gates и детали реализации
+├── mise.toml               # версии инструментов, задачи, hooks, daemons
+├── hk.pkl                  # Git pre-commit hook через hk
+├── Dockerfile
+└── compose.yaml
+```
+
+Подробнее об устройстве — в [docs/architecture.md](docs/architecture.md).
+
+## Быстрый старт
+
+Требуется [mise](https://mise.jdx.dev/). Версии Node.js, pnpm, hk и pitchfork
+зафиксированы в `mise.toml`.
 
 ```bash
 git clone https://github.com/ZaitsevY/ai-for-developers-project-387.git
 cd ai-for-developers-project-387
+mise install
+mise run setup
+mise run dev
 ```
 
-## Использование
+`mise run setup` устанавливает зависимости и Git hooks через hk. Отдельная команда
+`mise run hooks` переустанавливает их вручную.
 
-<!-- Добавьте примеры запуска и запись asciinema — именно это смотрит работодатель -->
+После запуска:
+
+- приложение — http://127.0.0.1:5173
+- API — http://127.0.0.1:3000
+- проверка здоровья — http://127.0.0.1:3000/api/health
+
+`mise run dev` поднимает оба dev-сервера через mise daemons. На Windows при необходимости
+запустите `mise daemons start` в отдельном терминале. Остановить серверы:
+`mise daemons stop`.
+
+Если mise не используется, понадобятся Node.js 26.14+ и pnpm 12.26+:
+
+```bash
+pnpm install
+pnpm codegen
+pnpm --filter @booking/web dev   # в одном терминале
+pnpm --filter @booking/api dev   # в другом
+```
+
+На Windows PowerShell может блокировать `pnpm.ps1` / `npm.ps1` из-за execution policy.
+Используйте `pnpm.cmd` или включите выполнение скриптов для текущего пользователя.
+
+## Правила бронирования
+
+- Окно начинается с завтрашнего дня (00:00 МСК) и занимает 14 календарных дней.
+- Сетка слотов начинается в 09:00 МСК и шагает на длительность типа звонка; последний слот
+  должен закончиться ровно в 18:00 МСК.
+- Слот принимается только если он совпадает с началом слота в сетке для выбранного типа.
+- Пересечения проверяются по полуинтервалу `[start, end)` среди всех записей сразу,
+  поэтому частичное наложение запрещено, а записи встык — допустимы.
+- Проверки и вставка выполняются внутри одной блокировки, поэтому две одновременные
+  заявки на один слот не создадут двойную запись: вторая получит `409 SLOT_TAKEN`.
+- В записи сохраняются снимки `meetingTypeTitle` и `durationMinutes`, чтобы история не
+  зависела от последующих изменений типа звонка.
+
+## API
+
+Все маршруты доступны без авторизации — это осознанное допущение учебного проекта.
+
+| Метод  | Путь                                   | Назначение           |
+| ------ | -------------------------------------- | -------------------- |
+| `GET`  | `/api/health`                          | Проверка живости     |
+| `GET`  | `/api/owner`                           | Профиль организатора |
+| `GET`  | `/api/meeting-types`                   | Список типов звонков |
+| `POST` | `/api/meeting-types`                   | Создать тип звонка   |
+| `GET`  | `/api/meeting-types/{id}`              | Тип звонка по id     |
+| `GET`  | `/api/meeting-types/{id}/availability` | Слоты на 14 дней     |
+| `POST` | `/api/bookings`                        | Забронировать слот   |
+| `GET`  | `/api/bookings/{id}`                   | Запись по id         |
+| `GET`  | `/api/owner/bookings/upcoming`         | Предстоящие записи   |
+
+Ошибки возвращаются в формате [Problem Details](https://datatracker.ietf.org/doc/html/rfc7807)
+с `application/problem+json` и полем `code`: `VALIDATION_ERROR`, `MEETING_TYPE_NOT_FOUND`,
+`BOOKING_NOT_FOUND`, `SLOT_TAKEN`, `OUTSIDE_WINDOW`, `OUTSIDE_WORKING_HOURS`,
+`INVALID_SLOT_ALIGNMENT`, `INVALID_DURATION`, `NOT_FOUND`, `INTERNAL_ERROR`.
+
+Полная спецификация: [packages/api-spec/openapi/openapi.yaml](packages/api-spec/openapi/openapi.yaml).
+
+## Генерация контракта и SDK
+
+Единственный источник правды — `packages/api-spec/main.tsp`.
+
+```bash
+mise run codegen
+```
+
+Команда:
+
+1. компилирует TypeSpec в `packages/api-spec/openapi/openapi.yaml`;
+2. запускает Orval и генерирует `packages/api-client/src/generated/client.ts` и
+   Zod-схемы в `packages/api-client/src/generated/schemas/`.
+
+Сгенерированные файлы коммитятся. `mise run verify:codegen` проверяет, что после
+повторной генерации артефакты не отличаются от закоммиченных.
+
+## Команды
+
+| Команда                   | Что делает                                                                    |
+| ------------------------- | ----------------------------------------------------------------------------- |
+| `mise run setup`          | Устанавливает зависимости workspace (используется в hooks)                    |
+| `mise run dev`            | Запускает API и web через mise daemons                                        |
+| `mise run codegen`        | Генерирует OpenAPI и SDK                                                      |
+| `mise run verify:codegen` | Проверяет актуальность сгенерированных артефактов                             |
+| `mise run lint`           | `hk validate`, ESLint и Prettier                                              |
+| `mise run typecheck`      | Проверка типов во всех пакетах                                                |
+| `mise run test`           | Unit и integration-тесты API и web                                            |
+| `mise run build`          | Сборка API и SPA                                                              |
+| `mise run smoke`          | Сборка и smoke-проверка запущенного API                                       |
+| `mise run knip`           | Ищет неиспользуемые файлы, экспорты и зависимости                             |
+| `mise run deps`           | Проверяет единые версии зависимостей в workspace                              |
+| `mise run lint:workflows` | Проверяет GitHub Actions через jactionlint и ShellCheck                       |
+| `mise run lint:docker`    | Проверяет Dockerfile через Hadolint                                           |
+| `mise run secrets`        | Ищет секреты в Git-истории через Betterleaks                                  |
+| `mise run agnix`          | Проверяет `AGENTS.md` и agent-конфигурацию                                    |
+| `mise run audit`          | Ищет уязвимости в зависимостях через OSV-Scanner                              |
+| `mise run check`          | Полный набор проверок: codegen, lint, типы, тесты, безопасность, build, smoke |
+| `mise run hooks`          | Устанавливает Git hooks через hk (pre-commit и commit-msg)                    |
+| `mise run format`         | Форматирует проект Prettier                                                   |
+
+`mise run check` — та же команда, которую вызывает GitHub Actions и Git pre-commit hook
+(`hk.pkl`). Это гарантирует одинаковые проверки локально и в CI.
+
+Дополнительно проверяются GitHub Actions (jactionlint), Dockerfile (Hadolint),
+зависимости (OSV-Scanner), Git-история на секреты (Betterleaks), мёртвый код (Knip),
+версии пакетов (syncpack) и структура `AGENTS.md` (agnix). Раз в неделю
+`.github/workflows/security.yml` повторяет security-проверки и валидирует Renovate.
+Подробнее — в [docs/quality-gates.md](docs/quality-gates.md).
+
+## Соглашение о коммитах
+
+Сообщения коммитов следуют [Conventional Commits](https://www.conventionalcommits.org/):
+
+```text
+<type>(<scope>): <краткое описание>
+```
+
+- `type` — один из `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`,
+  `ci`, `chore`, `revert`;
+- `scope` необязателен: `api`, `web`, `spec`, `client`, `docs`, `ci`, `docker`, `deps`;
+- описание — в повелительном наклонении, строчными буквами, без точки в конце;
+- заголовок желательно укладывать в 72 символа.
+
+Примеры:
+
+```text
+feat(api): add global overlap check for bookings
+fix(web): refresh availability after a taken slot
+docs: describe the booking window
+ci: run checks on ubuntu and windows
+```
+
+Проверка выполняется `commit-msg` hook'ом hk после `mise run hooks`. Неверное сообщение
+блокирует коммит. Обходить hook через `--no-verify` не рекомендуется.
+
+## Переменные окружения
+
+| Переменная     | По умолчанию                 | Описание                     |
+| -------------- | ---------------------------- | ---------------------------- |
+| `HOST`         | `127.0.0.1`                  | Адрес прослушивания API      |
+| `PORT`         | `3000`                       | Порт API (в Docker и деплое) |
+| `DATA_DIR`     | `apps/api/data`              | Каталог JSON-базы            |
+| `SEED_FILE`    | `apps/api/seed/db.seed.json` | Seed для первого запуска     |
+| `WEB_DIST_DIR` | `apps/web/dist`              | Каталог собранного SPA       |
+| `LOG_LEVEL`    | `info`                       | Уровень логов Fastify        |
+
+Часовой пояс (`Europe/Moscow`) и длина окна (14 дней) заданы в коде и покрыты тестами.
+
+## Docker
+
+```bash
+docker compose up --build
+```
+
+Приложение будет доступно на http://127.0.0.1:3000. Порт берётся из переменной `PORT`
+и для API, и для публикации контейнера; по умолчанию — `3000`. Другой порт:
+
+```bash
+PORT=8080 docker compose up --build
+# приложение — http://127.0.0.1:8080
+```
+
+Данные хранятся в именованном томе `booking-data`; при первом запуске база создаётся из
+seed. Контейнер работает от непривилегированного пользователя `node`, имеет healthcheck
+на `/api/health`, который проверяет тот же порт из `PORT`.
+
+Без Compose:
+
+```bash
+docker build -t call-booking .
+docker run --rm -e PORT=8080 -p 8080:8080 -v booking-data:/app/data call-booking
+```
+
+## Данные
+
+- База — `apps/api/data/db.json` (в Docker — `/app/data/db.json`), обычный JSON-файл.
+- При отсутствии файла он создаётся из `apps/api/seed/db.seed.json`.
+- Запись выполняется атомарно: временный файл + переименование, под mutex.
+- Чтобы сбросить локальные данные, удалите `apps/api/data/db.json` и перезапустите API.
+
+## Ограничения учебного проекта
+
+- Один организатор, заданный в seed; мультиаккаунтности и авторизации нет.
+- Endpoint'ы организатора намеренно публичны.
+- Нет отмены и переноса записи, уведомлений и интеграции с внешними календарями.
+- Гость не оставляет контактных данных — запись идентифицируется по слоту и id.
+- Поддерживается только часовой пояс `Europe/Moscow`.
+
+## Проверка перед сдачей
+
+```bash
+mise run check
+```
+
+Команда должна завершиться успешно. Файл `.github/workflows/hexlet-check.yml` не
+редактируется — он принадлежит проверяющей системе.
 
 ---
 

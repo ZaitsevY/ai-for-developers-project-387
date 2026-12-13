@@ -1,0 +1,23 @@
+amends "hk:/Config.pkl"
+
+import "hk:/Builtins.pkl"
+
+hooks {
+  ["pre-commit"] {
+    steps {
+      ["betterleaks-staged"] {
+        check = "betterleaks git . --staged --no-banner --no-color"
+      }
+      ["mise-check"] {
+        check = "mise run check"
+        exclusive = true
+      }
+    }
+  }
+
+  ["commit-msg"] {
+    steps {
+      ["conventional-commit"] = Builtins.check_conventional_commit
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "name": "call-booking",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=26.14.0",
+    "pnpm": ">=12.26.0"
+  },
+  "scripts": {
+    "codegen": "pnpm --filter @booking/api-spec codegen && pnpm --filter @booking/api-client codegen",
+    "lint": "eslint . && prettier --check .",
+    "lint:fix": "eslint . --fix && prettier --write .",
+    "format": "prettier --write .",
+    "typecheck": "pnpm --filter @booking/api typecheck && pnpm --filter @booking/api-client typecheck && pnpm --filter @booking/web typecheck",
+    "test": "pnpm --filter @booking/api test && pnpm --filter @booking/web test",
+    "build": "pnpm --filter @booking/api build && pnpm --filter @booking/web build",
+    "smoke": "node scripts/smoke.mjs",
+    "knip": "knip",
+    "deps": "syncpack lint"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.16.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "eslint-plugin-react-refresh": "0.5.8",
+    "globals": "17.15.0",
+    "knip": "6.51.1",
+    "prettier": "3.10.2",
+    "prettier-plugin-tailwindcss": "0.8.1",
+    "syncpack": "15.4.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0"
+  }
+}

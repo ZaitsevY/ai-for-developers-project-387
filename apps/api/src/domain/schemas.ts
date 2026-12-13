@@ -1,0 +1,61 @@
+import { z } from "zod";
+
+const durationMinutesSchema = z.union([z.literal(15), z.literal(30), z.literal(60)]);
+export type DurationMinutes = z.infer<typeof durationMinutesSchema>;
+
+const ownerSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  timeZone: z.string().min(1),
+});
+export type Owner = z.infer<typeof ownerSchema>;
+
+const meetingTypeSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1).max(100),
+  description: z.string().max(500),
+  durationMinutes: durationMinutesSchema,
+  createdAt: z.string().min(1),
+});
+export type MeetingType = z.infer<typeof meetingTypeSchema>;
+
+const bookingSchema = z.object({
+  id: z.string().min(1),
+  meetingTypeId: z.string().min(1),
+  meetingTypeTitle: z.string().min(1),
+  durationMinutes: durationMinutesSchema,
+  start: z.string().min(1),
+  end: z.string().min(1),
+  createdAt: z.string().min(1),
+});
+export type Booking = z.infer<typeof bookingSchema>;
+
+export const databaseSchema = z.object({
+  owner: ownerSchema,
+  meetingTypes: z.array(meetingTypeSchema),
+  bookings: z.array(bookingSchema),
+});
+export type DatabaseShape = z.infer<typeof databaseSchema>;
+
+export const meetingTypeInputSchema = z
+  .object({
+    title: z.string().trim().min(1, "Название обязательно").max(100, "Не больше 100 символов"),
+    description: z.string().trim().max(500, "Не больше 500 символов").default(""),
+    durationMinutes: durationMinutesSchema,
+  })
+  .strict();
+
+export type MeetingTypeInput = z.infer<typeof meetingTypeInputSchema>;
+
+function isParsableDate(value: string): boolean {
+  return !Number.isNaN(Date.parse(value));
+}
+
+export const createBookingInputSchema = z
+  .object({
+    meetingTypeId: z.string().min(1),
+    start: z.string().refine(isParsableDate, "Некорректная дата и время начала"),
+  })
+  .strict();
+
+export type CreateBookingInput = z.infer<typeof createBookingInputSchema>;

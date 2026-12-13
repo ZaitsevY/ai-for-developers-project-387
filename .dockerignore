@@ -1,0 +1,15 @@
+.git
+.github
+.gitignore
+.gitattributes
+.editorconfig
+node_modules
+**/node_modules
+**/dist
+apps/api/data
+coverage
+mise.lock
+.hk
+*.log
+README.md
+docs
