@@ -185,6 +185,60 @@ mise run codegen
 `.github/workflows/security.yml` повторяет security-проверки и валидирует Renovate.
 Подробнее — в [docs/quality-gates.md](docs/quality-gates.md).
 
+## Агент OpenCode в issues и PR
+
+В репозитории подключён workflow [`.github/workflows/opencode.yml`](.github/workflows/opencode.yml):
+по комментарию с упоминанием агент читает репозиторий и отвечает в том же issue или PR.
+
+**События.** `issue_comment` (`created`) и `pull_request_review_comment` (`created`).
+Событие `issue_comment` покрывает и комментарии в PR. Workflow берётся из ветки по
+умолчанию, поэтому правки в нём действуют только после merge в `main`.
+
+**Доступ.** Job выполняется, только если автор комментария — `OWNER`, `MEMBER` или
+`COLLABORATOR`; остальные получают `skipped`. Комментарий бота `opencode-agent[bot]`
+этому условию не соответствует, поэтому агент не запускает сам себя. Токен GitHub App
+`opencode-agent` выдаётся через OIDC: `id-token: write` объявлен на уровне job,
+`contents: read` — на уровне workflow.
+
+**Модель.** `opencode/deepseek-v4.1-flash-free`, ключ хранится в секрете
+`OPENCODE_API_KEY`. Сессия приватная (`share: "false"`), хотя репозиторий публичный.
+
+**Ограничения запуска.** `timeout-minutes: 30`; `concurrency` — по номеру issue или PR,
+без отмены уже начатого запуска. Оба action закреплены полными SHA с версией в
+комментарии. `opencode.json` в корне запрещает агенту обращаться к путям вне checkout
+(`permission.external_directory: "deny"`).
+
+**Команды (`mentions`).** Action реагирует на два триггера без учёта регистра:
+`/opencode` и `/oc`. Текст после упоминания — задача агенту. Набор явно:
+
+| Команда                  | Где                           | Что делает                                  |
+| ------------------------ | ----------------------------- | ------------------------------------------- |
+| `/oc explain this issue` | issue или комментарий в PR    | разбирает задачу и отвечает объяснением     |
+| `/opencode fix this`     | issue                         | создаёт ветку, вносит правки и открывает PR |
+| `/oc <задача>`           | комментарий к строкам в PR    | правит код с учётом файла, строк и диффа    |
+| `/opencode <задача>`     | issue, PR, review-комментарий | общая форма: любой запрос агенту            |
+
+Упоминание может стоять и в конце фразы, например
+`Delete the attachment from S3 when the note is removed /oc`.
+
+**Результаты проверки.**
+
+| Событие                                 | Запуск                                                                                            | Итог                                |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `/oc explain this issue` в issue #2     | [49117394666](https://github.com/ZaitsevY/ai-for-developers-project-387/actions/runs/49117394666) | success, 2m37s                      |
+| повтор после добавления `opencode.json` | [49119369076](https://github.com/ZaitsevY/ai-for-developers-project-387/actions/runs/49119369076) | success, 3m03s                      |
+| комментарий агента, а не человека       | [49117656047](https://github.com/ZaitsevY/ai-for-developers-project-387/actions/runs/49117656047) | skipped — сработала проверка автора |
+
+Ответы агента: [issuecomment-7673477500](https://github.com/ZaitsevY/ai-for-developers-project-387/issues/2#issuecomment-7673477500)
+и [issuecomment-7673806277](https://github.com/ZaitsevY/ai-for-developers-project-387/issues/2#issuecomment-7673806277).
+В обоих случаях он назвал верные файлы и границы транзакции: `db.runExclusive` в
+`booking-service.ts`, `Mutex` в `database.ts`, полуинтервалы `rangesOverlap` в `slots.ts`.
+
+Сам workflow проверяется `jactionlint` в составе `mise run lint:workflows` и
+`mise run check`. Единственная неизбежная находка `dangerous-triggers` (триггер по
+комментарию) принята узким исключением в [`.github/jactionlint.yaml`](.github/jactionlint.yaml)
+до 2027-06-30.
+
 ## Соглашение о коммитах
 
 Сообщения коммитов следуют [Conventional Commits](https://www.conventionalcommits.org/):
