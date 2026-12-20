@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.2.0](https://github.com/ZaitsevY/ai-for-developers-project-387/compare/v1.1.0...v1.2.0) (2026-12-20)
+
+
+### Новые возможности
+
+* **ci:** добавить проверку скорости отклика страниц по расписанию ([#15](https://github.com/ZaitsevY/ai-for-developers-project-387/issues/15)) ([#14](https://github.com/ZaitsevY/ai-for-developers-project-387/issues/14)) ([070a561](https://github.com/ZaitsevY/ai-for-developers-project-387/commit/070a5610e2af18fedc5983fada8a96258f9d5bd9))
+
+
+### Исправления
+
+* **ci:** закрепить opencode 1.19.6 для GitHub Action ([c241a79](https://github.com/ZaitsevY/ai-for-developers-project-387/commit/c241a79ee6e44a7ab5b64d16a4031dfd009e407a))
+
 ## [1.1.0](https://github.com/ZaitsevY/ai-for-developers-project-387/compare/v1.0.0...v1.1.0) (2026-12-20)
 
 
