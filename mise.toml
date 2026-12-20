@@ -69,6 +69,11 @@ description = "Прогнать smoke-тест собранного прилож
 depends = ["build"]
 run = "node scripts/smoke.mjs"
 
+[tasks.perf]
+description = "Проверить скорость отклика страниц собранного приложения"
+depends = ["build"]
+run = "node scripts/performance.mjs"
+
 [tasks.verify]
 description = "Линтер, типы и тесты"
 run = ["mise run lint", "mise run typecheck", "mise run test"]
@@ -102,7 +107,7 @@ description = "Проверить зависимости на известные
 run = "osv-scanner scan source -L pnpm-lock.yaml --config osv-scanner.toml"
 
 [tasks.check]
-description = "Полная проверка: codegen, drift, линтеры, типы, тесты, безопасность, build, smoke"
+description = "Полная проверка: codegen, drift, линтеры, типы, тесты, безопасность, build, smoke, perf"
 depends = ["setup"]
 run = [
   "mise run codegen",
@@ -117,6 +122,7 @@ run = [
   "mise run audit",
   "mise run build",
   "mise run smoke",
+  "mise run perf",
 ]
 
 [tasks.dev]

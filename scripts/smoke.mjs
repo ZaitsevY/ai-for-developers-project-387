@@ -1,28 +1,7 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { openBuiltApp } from "./lib/built-app.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const appModule = await import(
-  new URL(`../apps/api/dist/app.js?smoke=${Date.now()}`, import.meta.url)
-);
-
-const dataDir = await mkdtemp(path.join(os.tmpdir(), "call-booking-smoke-"));
-const { app } = await appModule.buildApp({
-  logger: false,
-  config: {
-    host: "127.0.0.1",
-    port: 0,
-    dataDir,
-    seedFile: path.join(root, "apps/api/seed/db.seed.json"),
-    webDistDir: path.join(root, "apps/web/dist"),
-    logLevel: "silent",
-  },
-});
-
-let baseUrl = "";
+const { baseUrl, close } = await openBuiltApp("smoke");
 let failures = 0;
 
 function step(name, fn) {
@@ -54,10 +33,6 @@ function postJson(pathname, payload) {
 }
 
 try {
-  await app.listen({ host: "127.0.0.1", port: 0 });
-  const address = app.server.address();
-  assert.ok(address && typeof address === "object", "сервер не сообщил адрес");
-  baseUrl = `http://127.0.0.1:${address.port}`;
   console.log(`Smoke-проверка API на ${baseUrl}\n`);
 
   let meetingType;
@@ -155,8 +130,7 @@ try {
     assert.equal(body.code, "NOT_FOUND");
   });
 } finally {
-  await app.close();
-  await rm(dataDir, { recursive: true, force: true });
+  await close();
 }
 
 if (failures > 0) {
