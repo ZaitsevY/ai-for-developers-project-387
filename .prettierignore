@@ -10,3 +10,5 @@ packages/api-spec/openapi
 packages/api-client/src/generated
 .github/workflows/hexlet-check.yml
 .github/workflows/README.md
+# CHANGELOG.md генерирует release-please; его формат задаёт инструмент.
+CHANGELOG.md
