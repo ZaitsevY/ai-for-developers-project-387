@@ -15,7 +15,6 @@ hadolint = "2.15.1"
 betterleaks = "1.10.1"
 osv-scanner = "2.7.1"
 "github:agent-sh/agnix" = "0.64.1"
-opencode = "2.6.4"
 
 [env]
 TZ = "UTC"
