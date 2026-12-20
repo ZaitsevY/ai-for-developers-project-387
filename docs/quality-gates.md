@@ -21,6 +21,7 @@
 | Уязвимости  | `mise run audit`          | OSV-Scanner                  | Известные CVE в `pnpm-lock.yaml`                              |
 | Сборка      | `mise run build`          | TypeScript, Vite             | Ошибки production-сборки                                      |
 | Smoke       | `mise run smoke`          | `scripts/smoke.mjs`          | Не работает собранное приложение и основной сценарий записи   |
+| Скорость    | `mise run perf`           | `scripts/performance.mjs`    | Деградацию p95 отклика страниц, статики и API                 |
 
 `pre-commit` через hk сначала проверяет staged-изменения Betterleaks, затем запускает
 весь `mise run check`. `commit-msg` проверяет Conventional Commits. Обходить hooks через
@@ -33,11 +34,17 @@
   стандартном) отвечает на `/api/health` и отдаёт SPA.
 - `.github/workflows/security.yml` раз в неделю запускает OSV-скан, проверку Git-истории
   на секреты и валидацию конфигурации Renovate.
+- `.github/workflows/performance.yml` раз в сутки в 17:00 UTC (и вручную через
+  `workflow_dispatch`) запускает `mise run perf`: измеряет p95 отклика страниц SPA, статики
+  и ключевых API-маршрутов собранного приложения. Параметры проверки заданы в
+  `scripts/performance.mjs`. Параллельные запуски запрещены через `concurrency`. При
+  деградации создаёт issue с меткой `performance` только по новым находкам и переиспользует
+  уже открытые issues с этой меткой по маркеру маршрута.
 - `.github/workflows/release-please.yml` на push в `main` поддерживает release pull request:
   release-please поднимает версию в `package.json` и `CHANGELOG.md` по Conventional Commits.
 - `.github/workflows/hexlet-check.yml` принадлежит проверяющей системе и не редактируется.
 
-В `ci.yml`, `security.yml` и `release-please.yml` actions запинены полными SHA. Обновляет их Renovate вместе с зависимостями.
+В `ci.yml`, `security.yml`, `performance.yml` и `release-please.yml` actions запинены полными SHA. Обновляет их Renovate вместе с зависимостями.
 
 ## Релизы
 
