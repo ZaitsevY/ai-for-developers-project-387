@@ -202,6 +202,8 @@ mise run codegen
 
 **Модель.** `opencode/deepseek-v4.1-flash-free`, ключ хранится в секрете
 `OPENCODE_API_KEY`. Сессия приватная (`share: "false"`), хотя репозиторий публичный.
+Версия CLI закреплена через `VERSION: "1.19.6"`: action v1.2.28 вызывает
+`opencode github run`, который удалён в opencode 2.x.
 
 **Ограничения запуска.** `timeout-minutes: 30`; `concurrency` — по номеру issue или PR,
 без отмены уже начатого запуска. Оба action закреплены полными SHA с версией в

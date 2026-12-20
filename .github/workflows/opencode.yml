@@ -20,6 +20,9 @@ jobs:
       (contains(github.event.comment.body, '/oc') || contains(github.event.comment.body, '/opencode'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # Action v1.2.28 запускает `opencode github run`, который удалён в opencode 2.x.
+      VERSION: "1.19.6"
     permissions:
       contents: read
       id-token: write
