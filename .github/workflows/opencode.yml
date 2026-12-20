@@ -25,15 +25,78 @@ jobs:
       VERSION: "1.19.6"
     permissions:
       contents: read
+      issues: read
+      pull-requests: read
       id-token: write
     steps:
+      - name: Check run limit
+        id: limit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          IS_PULL_REQUEST: ${{ github.event.issue.pull_request != null }}
+          REVIEW_PR_NUMBER: ${{ github.event.pull_request.number }}
+          MAX_RUNS_PER_PR: ${{ vars.OPENCODE_MAX_RUNS_PER_PR || '3' }}
+        run: |
+          set -euo pipefail
+
+          if [[ "$EVENT_NAME" == "issue_comment" && "$IS_PULL_REQUEST" != "true" ]]; then
+            echo "allowed=true" >> "$GITHUB_OUTPUT"
+            echo "Ограничение на PR не применяется: событие в issue."
+            exit 0
+          fi
+
+          pr_number="${REVIEW_PR_NUMBER:-$ISSUE_NUMBER}"
+          if [[ ! "$pr_number" =~ ^[0-9]+$ ]]; then
+            echo "::error::Не удалось определить номер PR."
+            exit 1
+          fi
+          if [[ ! "$MAX_RUNS_PER_PR" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::OPENCODE_MAX_RUNS_PER_PR должен быть целым положительным числом, получено: $MAX_RUNS_PER_PR"
+            exit 1
+          fi
+
+          count_comments() {
+            local endpoint="$1"
+            gh api --paginate "repos/$REPO/$endpoint" --jq '
+              .[] | select(
+                (.author_association == "OWNER" or
+                 .author_association == "MEMBER" or
+                 .author_association == "COLLABORATOR") and
+                (.body | test("/oc|/opencode"; "i"))
+              ) | .id
+            ' | wc -l | tr -d '[:space:]'
+          }
+
+          issue_count=$(count_comments "issues/$pr_number/comments")
+          review_count=$(count_comments "pulls/$pr_number/comments")
+          count=$((issue_count + review_count))
+
+          echo "Использовано запусков на PR #$pr_number: $count, лимит: $MAX_RUNS_PER_PR"
+          if (( count <= MAX_RUNS_PER_PR )); then
+            echo "allowed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "allowed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Лимит запусков OpenCode на PR #$pr_number исчерпан ($count > $MAX_RUNS_PER_PR). Модель не вызывается."
+            {
+              echo "### OpenCode: лимит запусков исчерпан"
+              echo ""
+              echo "На PR #$pr_number найдено запускающих комментариев: $count при лимите $MAX_RUNS_PER_PR. Вызов модели пропущен."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Checkout repository
+        if: steps.limit.outputs.allowed == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
           persist-credentials: false
 
       - name: Run OpenCode
+        if: steps.limit.outputs.allowed == 'true'
         uses: anomalyco/opencode/github@17b79f4e0c16dcff200b0417567ed22aeb2d7166 # github-v1.2.28
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
