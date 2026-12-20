@@ -97,6 +97,11 @@ export function OwnerPage() {
                     >
                       <div className="min-w-0 space-y-1">
                         <p className="truncate font-medium">{booking.meetingTypeTitle}</p>
+                        {booking.topic ? (
+                          <p className="text-muted-foreground truncate text-sm">
+                            Тема: {booking.topic}
+                          </p>
+                        ) : null}
                         <p className="text-muted-foreground text-sm">
                           {formatDateFull(booking.start.slice(0, 10))},{" "}
                           {formatMoscowTimeRange(booking.start, booking.end)} МСК

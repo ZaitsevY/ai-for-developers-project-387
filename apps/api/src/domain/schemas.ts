@@ -19,10 +19,13 @@ const meetingTypeSchema = z.object({
 });
 export type MeetingType = z.infer<typeof meetingTypeSchema>;
 
+const TOPIC_MAX_LENGTH = 200;
+
 const bookingSchema = z.object({
   id: z.string().min(1),
   meetingTypeId: z.string().min(1),
   meetingTypeTitle: z.string().min(1),
+  topic: z.string().default(""),
   durationMinutes: durationMinutesSchema,
   start: z.string().min(1),
   end: z.string().min(1),
@@ -55,6 +58,12 @@ export const createBookingInputSchema = z
   .object({
     meetingTypeId: z.string().min(1),
     start: z.string().refine(isParsableDate, "Некорректная дата и время начала"),
+    topic: z
+      .string()
+      .trim()
+      .max(TOPIC_MAX_LENGTH, "Не больше 200 символов")
+      .refine((value) => !/[\r\n]/.test(value), "Тема звонка должна быть одной строкой")
+      .default(""),
   })
   .strict();
 

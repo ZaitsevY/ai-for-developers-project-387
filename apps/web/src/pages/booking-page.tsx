@@ -1,6 +1,6 @@
 import type { Slot } from "@booking/api-client";
 import { ArrowLeft, CalendarCheck2, Clock3, Loader2 } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import { DayPicker } from "../components/day-picker";
@@ -9,14 +9,20 @@ import { SlotGrid } from "../components/slot-grid";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
+import { Input } from "../components/ui/input";
+import { Label } from "../components/ui/label";
 import { Skeleton } from "../components/ui/skeleton";
 import { formatDateFull, formatMoscowTimeRange, pluralizeMinutes } from "../lib/datetime";
 import { getErrorMessage, isSlotTaken } from "../lib/errors";
 import { useAvailability, useCreateBooking, useMeetingType } from "../lib/queries";
 
+const TOPIC_MAX_LENGTH = 200;
+
 export function BookingPage() {
   const { meetingTypeId } = useParams<{ meetingTypeId: string }>();
   const navigate = useNavigate();
+  const topicInputId = useId();
+  const topicErrorId = useId();
 
   const meetingTypeQuery = useMeetingType(meetingTypeId);
   const availabilityQuery = useAvailability(meetingTypeId);
@@ -24,19 +30,27 @@ export function BookingPage() {
 
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null);
+  const [topic, setTopic] = useState("");
 
   const days = availabilityQuery.data?.days ?? [];
   const fallbackDay = days.find((day) => day.slots.length > 0) ?? days[0];
   const activeDay = days.find((day) => day.date === selectedDate) ?? fallbackDay;
   const activeDate = activeDay?.date ?? null;
 
+  const trimmedTopic = topic.trim();
+  const isTopicTooLong = trimmedTopic.length > TOPIC_MAX_LENGTH;
+
   function handleConfirm() {
-    if (!meetingTypeId || !selectedSlot) {
+    if (!meetingTypeId || !selectedSlot || isTopicTooLong) {
       return;
     }
 
     createBooking.mutate(
-      { meetingTypeId, start: selectedSlot.start },
+      {
+        meetingTypeId,
+        start: selectedSlot.start,
+        ...(trimmedTopic ? { topic: trimmedTopic } : {}),
+      },
       {
         onSuccess: (booking) => {
           toast.success("Вы записаны на звонок");
@@ -192,10 +206,30 @@ export function BookingPage() {
               </div>
             </dl>
 
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor={topicInputId}>Тема звонка</Label>
+                <span className="text-muted-foreground text-xs">Необязательно</span>
+              </div>
+              <Input
+                id={topicInputId}
+                value={topic}
+                onChange={(event) => setTopic(event.target.value)}
+                placeholder="Например, обсудить проект"
+                aria-invalid={isTopicTooLong || undefined}
+                aria-describedby={isTopicTooLong ? topicErrorId : undefined}
+              />
+              {isTopicTooLong ? (
+                <p id={topicErrorId} className="text-destructive text-xs">
+                  Не больше 200 символов
+                </p>
+              ) : null}
+            </div>
+
             <Button
               className="w-full"
               size="lg"
-              disabled={!selectedSlot || createBooking.isPending}
+              disabled={!selectedSlot || createBooking.isPending || isTopicTooLong}
               onClick={handleConfirm}
             >
               {createBooking.isPending ? <Loader2 className="animate-spin" /> : null}

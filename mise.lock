@@ -266,6 +266,18 @@ url = "https://nodejs.org/dist/v26.14.0/node-v26.14.0-darwin-x64.tar.gz"
 checksum = "sha256:3a86e25cddbf8d669289f91130c59ba6b0d4a0f4726a5a1d85f26ea50806920c"
 url = "https://nodejs.org/dist/v26.14.0/node-v26.14.0-win-x64.zip"
 
+[[tools.opencode]]
+version = "2.6.4"
+aube = { path = ".mise/locks/opencode/2.6.4~009061c2", digest = "sha256:f05930c119421708c4dbd71b9a733a41461727ad97c828081f4e815278d2d38b" }
+backend = "npm:@opencode/cli"
+specifiers = ["2.6.4"]
+
+[tools.opencode.options]
+allow_builds = '["@opencode/cli"]'
+
+[tools.opencode.provenance]
+repository = "github.com/anomalyco/opencode"
+
 [[tools.osv-scanner]]
 version = "2.7.1"
 backend = "aqua:google/osv-scanner"

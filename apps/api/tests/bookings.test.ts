@@ -20,11 +20,16 @@ afterEach(async () => {
   await context.cleanup();
 });
 
-async function createBooking(meetingTypeId: string, start: string) {
+async function createBooking(meetingTypeId: string, start: string, topic?: string) {
+  const payload: Record<string, string> = { meetingTypeId, start };
+  if (topic !== undefined) {
+    payload.topic = topic;
+  }
+
   return context.app.inject({
     method: "POST",
     url: "/api/bookings",
-    payload: { meetingTypeId, start },
+    payload,
   });
 }
 
@@ -274,5 +279,95 @@ describe("создание записи", () => {
     const conflict = first.status === 409 ? first : second;
     const problem = (await conflict.json()) as ProblemResponse;
     expect(problem.code).toBe("SLOT_TAKEN");
+  });
+});
+
+describe("тема звонка", () => {
+  it("сохраняет тему после обрезки и возвращает её в записи и списке предстоящих", async () => {
+    const slot = await getAvailability(context.app, "mt-intro-30");
+    const start = startAt(slot.days[0]!.date, 10, 0);
+
+    const response = await createBooking("mt-intro-30", start, "  Обсудить проект  ");
+    expect(response.statusCode).toBe(201);
+    const created = response.json<Booking>();
+    expect(created.topic).toBe("Обсудить проект");
+
+    const byId = await context.app.inject({
+      method: "GET",
+      url: `/api/bookings/${created.id}`,
+    });
+    expect(byId.statusCode).toBe(200);
+    expect(byId.json<Booking>().topic).toBe("Обсудить проект");
+
+    const upcoming = await context.app.inject({
+      method: "GET",
+      url: "/api/owner/bookings/upcoming",
+    });
+    expect(upcoming.statusCode).toBe(200);
+    expect(upcoming.json<Booking[]>().find((item) => item.id === created.id)?.topic).toBe(
+      "Обсудить проект",
+    );
+  });
+
+  it("создаёт запись без темы с пустой темой", async () => {
+    const slot = await getAvailability(context.app, "mt-intro-30");
+    const start = startAt(slot.days[0]!.date, 10, 0);
+
+    const response = await createBooking("mt-intro-30", start);
+    expect(response.statusCode).toBe(201);
+    expect(response.json<Booking>().topic).toBe("");
+  });
+
+  it("считает тему из одних пробелов неуказанной", async () => {
+    const slot = await getAvailability(context.app, "mt-intro-30");
+    const start = startAt(slot.days[0]!.date, 10, 0);
+
+    const response = await createBooking("mt-intro-30", start, "   ");
+    expect(response.statusCode).toBe(201);
+    expect(response.json<Booking>().topic).toBe("");
+  });
+
+  it("принимает тему ровно из 200 символов после обрезки", async () => {
+    const slot = await getAvailability(context.app, "mt-intro-30");
+    const start = startAt(slot.days[0]!.date, 10, 0);
+    const topic = "а".repeat(200);
+
+    const response = await createBooking("mt-intro-30", start, ` ${topic} `);
+    expect(response.statusCode).toBe(201);
+    expect(response.json<Booking>().topic).toBe(topic);
+  });
+
+  it("отклоняет тему длиннее 200 символов после обрезки и не создаёт запись", async () => {
+    const slot = await getAvailability(context.app, "mt-intro-30");
+    const start = startAt(slot.days[0]!.date, 10, 0);
+
+    const response = await createBooking("mt-intro-30", start, ` ${"а".repeat(201)} `);
+    expect(response.statusCode).toBe(400);
+    expect(response.headers["content-type"]).toContain("application/problem+json");
+    expect(response.json<ProblemResponse>().code).toBe("VALIDATION_ERROR");
+
+    const upcoming = await context.app.inject({
+      method: "GET",
+      url: "/api/owner/bookings/upcoming",
+    });
+    expect(upcoming.json<Booking[]>()).toHaveLength(0);
+  });
+
+  it("отклоняет тему с переводом строки и не создаёт запись", async () => {
+    const slot = await getAvailability(context.app, "mt-intro-30");
+    const start = startAt(slot.days[0]!.date, 10, 0);
+
+    for (const topic of ["Обсудить\nпроект", "Обсудить\rпроект"]) {
+      const response = await createBooking("mt-intro-30", start, topic);
+      expect(response.statusCode).toBe(400);
+      expect(response.headers["content-type"]).toContain("application/problem+json");
+      expect(response.json<ProblemResponse>().code).toBe("VALIDATION_ERROR");
+    }
+
+    const upcoming = await context.app.inject({
+      method: "GET",
+      url: "/api/owner/bookings/upcoming",
+    });
+    expect(upcoming.json<Booking[]>()).toHaveLength(0);
   });
 });

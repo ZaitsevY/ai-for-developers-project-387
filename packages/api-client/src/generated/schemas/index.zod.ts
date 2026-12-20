@@ -51,6 +51,7 @@ export const Booking = zod.object({
   "id": zod.string(),
   "meetingTypeId": zod.string(),
   "meetingTypeTitle": zod.string(),
+  "topic": zod.string(),
   "durationMinutes": zod.union([zod.literal(15),zod.literal(30),zod.literal(60)]),
   "start": zod.iso.datetime({"offset":true}),
   "end": zod.iso.datetime({"offset":true}),
@@ -60,9 +61,13 @@ export const Booking = zod.object({
 export type Booking = zod.input<typeof Booking>;
 export type BookingOutput = zod.output<typeof Booking>;
 
+export const createBookingInputTopicMax = 200;
+
+
 export const CreateBookingInput = zod.object({
   "meetingTypeId": zod.string(),
-  "start": zod.iso.datetime({"offset":true})
+  "start": zod.iso.datetime({"offset":true}),
+  "topic": zod.string().max(createBookingInputTopicMax).optional()
 })
 
 export type CreateBookingInput = zod.input<typeof CreateBookingInput>;
@@ -126,9 +131,13 @@ export const ProblemDetails = zod.object({
 
 export type ProblemDetails = zod.input<typeof ProblemDetails>;
 export type ProblemDetailsOutput = zod.output<typeof ProblemDetails>;
+export const createBookingBodyTopicMax = 200;
+
+
 export const CreateBookingBody = zod.object({
   "meetingTypeId": zod.string(),
-  "start": zod.iso.datetime({"offset":true})
+  "start": zod.iso.datetime({"offset":true}),
+  "topic": zod.string().max(createBookingBodyTopicMax).optional()
 })
 
 export type CreateBookingBody = zod.input<typeof CreateBookingBody>;

@@ -150,6 +150,7 @@ export class BookingService {
         id: `bk-${randomUUID()}`,
         meetingTypeId: meetingType.id,
         meetingTypeTitle: meetingType.title,
+        topic: input.topic,
         durationMinutes,
         start: start.toISOString(),
         end: end.toISOString(),

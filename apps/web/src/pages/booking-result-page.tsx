@@ -97,6 +97,12 @@ export function BookingResultPage() {
           </div>
 
           <dl className="space-y-2 text-sm">
+            {booking.topic ? (
+              <div className="flex items-start justify-between gap-4">
+                <dt className="text-muted-foreground shrink-0">Тема звонка</dt>
+                <dd className="text-right break-words">{booking.topic}</dd>
+              </div>
+            ) : null}
             <div className="flex items-center justify-between gap-4">
               <dt className="text-muted-foreground">Номер записи</dt>
               <dd className="font-mono text-xs">{booking.id}</dd>

@@ -62,12 +62,16 @@ model Availability {
 model CreateBookingInput {
   meetingTypeId: string;
   start: utcDateTime;
+
+  @maxLength(200)
+  topic?: string;
 }
 
 model Booking {
   id: string;
   meetingTypeId: string;
   meetingTypeTitle: string;
+  topic: string;
   durationMinutes: DurationMinutes;
   start: utcDateTime;
   end: utcDateTime;

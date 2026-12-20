@@ -215,6 +215,7 @@ components:
         - id
         - meetingTypeId
         - meetingTypeTitle
+        - topic
         - durationMinutes
         - start
         - end
@@ -225,6 +226,8 @@ components:
         meetingTypeId:
           type: string
         meetingTypeTitle:
+          type: string
+        topic:
           type: string
         durationMinutes:
           $ref: '#/components/schemas/DurationMinutes'
@@ -248,6 +251,9 @@ components:
         start:
           type: string
           format: date-time
+        topic:
+          type: string
+          maxLength: 200
     DayAvailability:
       type: object
       required:
