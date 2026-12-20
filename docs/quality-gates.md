@@ -33,9 +33,23 @@
   стандартном) отвечает на `/api/health` и отдаёт SPA.
 - `.github/workflows/security.yml` раз в неделю запускает OSV-скан, проверку Git-истории
   на секреты и валидацию конфигурации Renovate.
+- `.github/workflows/release-please.yml` на push в `main` поддерживает release pull request:
+  release-please поднимает версию в `package.json` и `CHANGELOG.md` по Conventional Commits.
 - `.github/workflows/hexlet-check.yml` принадлежит проверяющей системе и не редактируется.
 
-В `ci.yml` и `security.yml` actions запинены полными SHA. Обновляет их Renovate вместе с зависимостями.
+В `ci.yml`, `security.yml` и `release-please.yml` actions запинены полными SHA. Обновляет их Renovate вместе с зависимостями.
+
+## Релизы
+
+Release-please настроен через `release-please-config.json` и `.release-please-manifest.json`
+(текущая версия — `1.0.0`, теги вида `v1.2.3`). После merge release PR создаются Git-тег и
+GitHub Release, а `CHANGELOG.md` обновляется разделами на русском языке. Типы `ci`, `chore`,
+`refactor` и `style` в changelog не попадают.
+
+Workflow использует секрет `RELEASE_PLEASE_TOKEN`, а без него — `GITHUB_TOKEN`. Для запуска
+CI на release PR нужен personal access token в `RELEASE_PLEASE_TOKEN` (ресурсы, созданные
+`GITHUB_TOKEN`, не запускают другие workflows). В настройках репозитория должно быть включено
+«Allow GitHub Actions to create and approve pull requests».
 
 ## Исключения
 

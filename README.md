@@ -265,6 +265,22 @@ ci: run checks on ubuntu and windows
 Проверка выполняется `commit-msg` hook'ом hk после `mise run hooks`. Неверное сообщение
 блокирует коммит. Обходить hook через `--no-verify` не рекомендуется.
 
+## Релизы
+
+Релизы автоматизированы через [release-please](https://github.com/googleapis/release-please):
+`.github/workflows/release-please.yml` на каждый push в `main` создаёт или обновляет release
+pull request. В нём release-please поднимает версию в `package.json`, обновляет `CHANGELOG.md`
+и публикует изменения по Conventional Commits. После merge release PR создаются Git-тег
+`vX.Y.Z` и GitHub Release.
+
+- конфигурация — `release-please-config.json` (стратегия `node`, разделы changelog на
+  русском языке);
+- текущая версия — `.release-please-manifest.json`;
+- `feat` поднимает minor, `fix` и `perf` — patch, `!` или `BREAKING CHANGE` — major;
+- токен — секрет `RELEASE_PLEASE_TOKEN`, без него используется `GITHUB_TOKEN`. Чтобы CI
+  запускался на release PR, нужен personal access token в `RELEASE_PLEASE_TOKEN` и включённая
+  настройка «Allow GitHub Actions to create and approve pull requests».
+
 ## Переменные окружения
 
 | Переменная     | По умолчанию                 | Описание                     |
