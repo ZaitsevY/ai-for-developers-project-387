@@ -5,23 +5,24 @@
 
 ## Что входит в check
 
-| Проверка    | Задача                    | Инструмент                   | Что ловит                                                     |
-| ----------- | ------------------------- | ---------------------------- | ------------------------------------------------------------- |
-| Контракт    | `mise run codegen`        | TypeSpec, Orval              | Рассинхронизацию `main.tsp`, OpenAPI и SDK                    |
-| Drift       | `mise run verify:codegen` | `scripts/verify-codegen.mjs` | Незакоммиченные изменения сгенерированных файлов              |
-| Линтер      | `mise run lint`           | hk, ESLint, Prettier         | Ошибки стиля и форматирования                                 |
-| Типы        | `mise run typecheck`      | TypeScript                   | Несовпадения типов между пакетами                             |
-| Тесты       | `mise run test`           | Vitest                       | Регрессии API и web                                           |
-| Мёртвый код | `mise run knip`           | Knip                         | Неиспользуемые файлы, экспорты и зависимости                  |
-| Версии      | `mise run deps`           | syncpack                     | Разные версии одной зависимости в workspace                   |
-| Workflows   | `mise run lint:workflows` | jactionlint + ShellCheck     | Ошибки GitHub Actions, дубли trigger'ов, незапиненные actions |
-| Dockerfile  | `mise run lint:docker`    | Hadolint                     | Опасные и неоптимальные инструкции образа                     |
-| Секреты     | `mise run secrets`        | Betterleaks                  | Токены и ключи в Git-истории                                  |
-| Agent-файлы | `mise run agnix`          | agnix                        | Проблемы структуры `AGENTS.md`                                |
-| Уязвимости  | `mise run audit`          | OSV-Scanner                  | Известные CVE в `pnpm-lock.yaml`                              |
-| Сборка      | `mise run build`          | TypeScript, Vite             | Ошибки production-сборки                                      |
-| Smoke       | `mise run smoke`          | `scripts/smoke.mjs`          | Не работает собранное приложение и основной сценарий записи   |
-| Скорость    | `mise run perf`           | `scripts/performance.mjs`    | Деградацию p95 отклика страниц, статики и API                 |
+| Проверка       | Задача                    | Инструмент                              | Что ловит                                                                 |
+| -------------- | ------------------------- | --------------------------------------- | ------------------------------------------------------------------------- |
+| Контракт       | `mise run codegen`        | TypeSpec, Orval                         | Рассинхронизацию `main.tsp`, OpenAPI и SDK                                |
+| Drift          | `mise run verify:codegen` | `scripts/verify-codegen.mjs`            | Незакоммиченные изменения сгенерированных файлов                          |
+| Линтер         | `mise run lint`           | hk, ESLint, Prettier                    | Ошибки стиля и форматирования                                             |
+| Типы           | `mise run typecheck`      | TypeScript                              | Несовпадения типов между пакетами                                         |
+| Тесты          | `mise run test`           | Vitest                                  | Регрессии API и web                                                       |
+| Мёртвый код    | `mise run knip`           | Knip                                    | Неиспользуемые файлы, экспорты и зависимости                              |
+| Версии         | `mise run deps`           | syncpack                                | Разные версии одной зависимости в workspace                               |
+| Workflows      | `mise run lint:workflows` | jactionlint + ShellCheck                | Ошибки GitHub Actions, дубли trigger'ов, незапиненные actions             |
+| Dockerfile     | `mise run lint:docker`    | Hadolint                                | Опасные и неоптимальные инструкции образа                                 |
+| Секреты        | `mise run secrets`        | Betterleaks                             | Токены и ключи в Git-истории                                              |
+| Agent-файлы    | `mise run agnix`          | agnix                                   | Проблемы структуры `AGENTS.md`                                            |
+| Уязвимости     | `mise run audit`          | OSV-Scanner                             | Известные CVE в `pnpm-lock.yaml`                                          |
+| Сборка         | `mise run build`          | TypeScript, Vite                        | Ошибки production-сборки                                                  |
+| Smoke          | `mise run smoke`          | `scripts/smoke.mjs`                     | Не работает собранное приложение и основной сценарий записи               |
+| Браузерный E2E | `mise run test:browser`   | Playwright + `scripts/browser-test.mjs` | Гость не доходит до подтверждения записи или запись не видна организатору |
+| Скорость       | `mise run perf`           | `scripts/performance.mjs`               | Деградацию p95 отклика страниц, статики и API                             |
 
 `pre-commit` через hk сначала проверяет staged-изменения Betterleaks, затем запускает
 весь `mise run check`. `commit-msg` проверяет Conventional Commits. Обходить hooks через
@@ -31,7 +32,8 @@
 
 - `.github/workflows/ci.yml` запускает `mise run check` на Ubuntu и Windows, затем
   собирает Docker-образ и проверяет, что контейнер на порту из `PORT` (в CI — не
-  стандартном) отвечает на `/api/health` и отдаёт SPA.
+  стандартном) отвечает на `/api/health` и отдаёт SPA. На Linux перед проверкой ставятся
+  системные зависимости Chromium для браузерного E2E.
 - `.github/workflows/security.yml` раз в неделю запускает OSV-скан, проверку Git-истории
   на секреты и валидацию конфигурации Renovate.
 - `.github/workflows/performance.yml` раз в сутки в 17:00 UTC (и вручную через

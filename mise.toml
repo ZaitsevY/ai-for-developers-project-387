@@ -33,7 +33,7 @@ run = "pnpm --filter @booking/web dev"
 ready_port = 5173
 
 [tasks.setup]
-description = "Установить зависимости workspace"
+description = "Установить зависимости workspace, Chromium и Git hooks"
 run = "node scripts/setup.mjs"
 
 [tasks.codegen]
@@ -68,6 +68,11 @@ run = "pnpm build"
 description = "Прогнать smoke-тест собранного приложения"
 depends = ["build"]
 run = "node scripts/smoke.mjs"
+
+[tasks."test:browser"]
+description = "Прогнать браузерный E2E-сценарий с настоящим сервером"
+depends = ["build"]
+run = "node scripts/browser-test.mjs"
 
 [tasks.perf]
 description = "Проверить скорость отклика страниц собранного приложения"
@@ -107,7 +112,7 @@ description = "Проверить зависимости на известные
 run = "osv-scanner scan source -L pnpm-lock.yaml --config osv-scanner.toml"
 
 [tasks.check]
-description = "Полная проверка: codegen, drift, линтеры, типы, тесты, безопасность, build, smoke, perf"
+description = "Полная проверка: codegen, drift, линтеры, типы, тесты, безопасность, build, smoke, браузерный E2E, perf"
 depends = ["setup"]
 run = [
   "mise run codegen",
@@ -122,6 +127,7 @@ run = [
   "mise run audit",
   "mise run build",
   "mise run smoke",
+  "mise run test:browser",
   "mise run perf",
 ]
 

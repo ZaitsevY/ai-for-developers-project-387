@@ -124,6 +124,16 @@ try {
     assert.ok(String(body).includes('<div id="root">'));
   });
 
+  await step("SPA отдаётся по глубокой ссылке записи", async () => {
+    const { response, body, contentType } = await request(
+      `/book/${encodeURIComponent(meetingType.id)}`,
+      { headers: { Accept: "text/html" } },
+    );
+    assert.equal(response.status, 200);
+    assert.ok(contentType.includes("text/html"), `неожиданный content-type: ${contentType}`);
+    assert.ok(String(body).includes('<div id="root">'));
+  });
+
   await step("неизвестный API-маршрут отвечает Problem Details", async () => {
     const { response, body } = await request("/api/unknown-route");
     assert.equal(response.status, 404);

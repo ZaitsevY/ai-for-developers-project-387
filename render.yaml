@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: call-booking-387
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
