@@ -14,6 +14,15 @@
 - Исходная спецификация: https://files.hexlet.app/a/2ipc5m
 - Решения первого проекта: https://github.com/ZaitsevY/ai-for-developers-project-386
 
+## Демо
+
+Публичная версия приложения: **https://call-booking-387-frql.onrender.com**
+
+Сервис развёрнут на Render из корневого `Dockerfile`; конфигурация сервиса описана в
+`render.yaml`. Бесплатный тариф Render засыпает после 15 минут без запросов, поэтому первый
+запрос после паузы отвечает дольше обычного. Данные на бесплатном тарифе после перезапуска
+не сохраняются — подробнее в разделе [«Деплой на Render и MCP»](#деплой-на-render-и-mcp).
+
 ## Возможности
 
 - Один предопределённый организатор календаря, без авторизации.
@@ -51,12 +60,14 @@
 ├── packages
 │   ├── api-spec            # TypeSpec-контракт и сгенерированный OpenAPI
 │   └── api-client          # сгенерированный SDK и Zod-схемы
-├── scripts                 # setup, verify-codegen, lint-workflows, smoke, performance
+├── scripts                 # setup, verify-codegen, lint-workflows, smoke, browser-test, performance
 ├── docs                    # архитектура, quality gates и детали реализации
 ├── mise.toml               # версии инструментов, задачи, hooks, daemons
 ├── hk.pkl                  # Git pre-commit hook через hk
 ├── Dockerfile
-└── compose.yaml
+├── compose.yaml
+├── render.yaml             # Blueprint Render: Docker-сервис на бесплатном тарифе
+└── opencode.json           # MCP-сервер Render с ключом из RENDER_API_KEY
 ```
 
 Подробнее об устройстве — в [docs/architecture.md](docs/architecture.md).
@@ -74,8 +85,8 @@ mise run setup
 mise run dev
 ```
 
-`mise run setup` устанавливает зависимости и Git hooks через hk. Отдельная команда
-`mise run hooks` переустанавливает их вручную.
+`mise run setup` устанавливает зависимости, Chromium для Playwright и Git hooks через
+hk. Отдельная команда `mise run hooks` переустанавливает их вручную.
 
 После запуска:
 
@@ -154,28 +165,29 @@ mise run codegen
 
 ## Команды
 
-| Команда                   | Что делает                                                                          |
-| ------------------------- | ----------------------------------------------------------------------------------- |
-| `mise run setup`          | Устанавливает зависимости workspace (используется в hooks)                          |
-| `mise run dev`            | Запускает API и web через mise daemons                                              |
-| `mise run codegen`        | Генерирует OpenAPI и SDK                                                            |
-| `mise run verify:codegen` | Проверяет актуальность сгенерированных артефактов                                   |
-| `mise run lint`           | `hk validate`, ESLint и Prettier                                                    |
-| `mise run typecheck`      | Проверка типов во всех пакетах                                                      |
-| `mise run test`           | Unit и integration-тесты API и web                                                  |
-| `mise run build`          | Сборка API и SPA                                                                    |
-| `mise run smoke`          | Сборка и smoke-проверка запущенного API                                             |
-| `mise run perf`           | Сборка и проверка скорости отклика страниц приложения                               |
-| `mise run knip`           | Ищет неиспользуемые файлы, экспорты и зависимости                                   |
-| `mise run deps`           | Проверяет единые версии зависимостей в workspace                                    |
-| `mise run lint:workflows` | Проверяет GitHub Actions через jactionlint и ShellCheck                             |
-| `mise run lint:docker`    | Проверяет Dockerfile через Hadolint                                                 |
-| `mise run secrets`        | Ищет секреты в Git-истории через Betterleaks                                        |
-| `mise run agnix`          | Проверяет `AGENTS.md` и agent-конфигурацию                                          |
-| `mise run audit`          | Ищет уязвимости в зависимостях через OSV-Scanner                                    |
-| `mise run check`          | Полный набор проверок: codegen, lint, типы, тесты, безопасность, build, smoke, perf |
-| `mise run hooks`          | Устанавливает Git hooks через hk (pre-commit и commit-msg)                          |
-| `mise run format`         | Форматирует проект Prettier                                                         |
+| Команда                   | Что делает                                                                                          |
+| ------------------------- | --------------------------------------------------------------------------------------------------- |
+| `mise run setup`          | Устанавливает зависимости workspace, Chromium и Git hooks (используется в hooks)                    |
+| `mise run dev`            | Запускает API и web через mise daemons                                                              |
+| `mise run codegen`        | Генерирует OpenAPI и SDK                                                                            |
+| `mise run verify:codegen` | Проверяет актуальность сгенерированных артефактов                                                   |
+| `mise run lint`           | `hk validate`, ESLint и Prettier                                                                    |
+| `mise run typecheck`      | Проверка типов во всех пакетах                                                                      |
+| `mise run test`           | Unit и integration-тесты API и web                                                                  |
+| `mise run build`          | Сборка API и SPA                                                                                    |
+| `mise run smoke`          | Сборка и smoke-проверка запущенного API                                                             |
+| `mise run test:browser`   | Сборка и браузерный E2E-сценарий с настоящим сервером                                               |
+| `mise run perf`           | Сборка и проверка скорости отклика страниц приложения                                               |
+| `mise run knip`           | Ищет неиспользуемые файлы, экспорты и зависимости                                                   |
+| `mise run deps`           | Проверяет единые версии зависимостей в workspace                                                    |
+| `mise run lint:workflows` | Проверяет GitHub Actions через jactionlint и ShellCheck                                             |
+| `mise run lint:docker`    | Проверяет Dockerfile через Hadolint                                                                 |
+| `mise run secrets`        | Ищет секреты в Git-истории через Betterleaks                                                        |
+| `mise run agnix`          | Проверяет `AGENTS.md` и agent-конфигурацию                                                          |
+| `mise run audit`          | Ищет уязвимости в зависимостях через OSV-Scanner                                                    |
+| `mise run check`          | Полный набор проверок: codegen, lint, типы, тесты, безопасность, build, smoke, браузерный E2E, perf |
+| `mise run hooks`          | Устанавливает Git hooks через hk (pre-commit и commit-msg)                                          |
+| `mise run format`         | Форматирует проект Prettier                                                                         |
 
 `mise run check` — та же команда, которую вызывает GitHub Actions и Git pre-commit hook
 (`hk.pkl`). Это гарантирует одинаковые проверки локально и в CI.
@@ -309,6 +321,13 @@ pull request. В нём release-please поднимает версию в `packa
 
 ## Docker
 
+`Dockerfile` в корне репозитория собирает образ в два этапа: на этапе сборки ставятся
+зависимости, генерируется контракт и собираются API и SPA; в рантайм попадают только
+production-зависимости API, собранный фронтенд и непривилегированный пользователь `node`.
+Контейнер автоматически запускает приложение командой `node api/dist/server.js`, слушает
+`HOST=0.0.0.0` и порт из переменной `PORT` (по умолчанию `3000`), не требует внешней БД и
+имеет healthcheck на `/api/health`.
+
 ```bash
 docker compose up --build
 ```
@@ -332,12 +351,79 @@ docker build -t call-booking .
 docker run --rm -e PORT=8080 -p 8080:8080 -v booking-data:/app/data call-booking
 ```
 
+Без тома `/app/data` данные живут только внутри контейнера и пропадают при его пересоздании.
+
+## Деплой на Render и MCP
+
+### Публичный стенд
+
+- Приложение: https://call-booking-387-frql.onrender.com
+- Проверка здоровья: https://call-booking-387-frql.onrender.com/api/health
+- Кабинет организатора: https://call-booking-387-frql.onrender.com/owner
+
+Сервис на Render создан как web service с runtime Docker, веткой `main`, планом `free`,
+healthcheck `/api/health` и Dockerfile `./Dockerfile`. Та же конфигурация зафиксирована в
+`render.yaml` и может быть применена как Blueprint. Порт на Render задаётся платформой через
+переменную `PORT` и не захардкожен в репозитории.
+
+На публичном стенде проверен полный сценарий: гость создал запись на свободный слот, запись
+появилась в кабинете организатора в разделе «Предстоящие», повторная заявка на тот же слот и
+заявка на пересекающийся слот другого типа звонка отклонены с `409 SLOT_TAKEN`. Браузерный
+сценарий Playwright выполнен на публичном URL: главная → выбор слота → подтверждение записи →
+запись в кабинете организатора.
+
+### Подключение MCP Render
+
+Проектная конфигурация лежит в `opencode.json` и подключает удалённый MCP-сервер Render
+(`https://mcp.render.com/mcp`). Документация: [Render MCP Server](https://render.com/docs/mcp-server)
+и [гайд Hexlet по деплою на Render](https://ru.hexlet.io/blog/posts/kak-deploit-prilozhenie-na-render-gayd-dlya-frontenderov-i-bekenderov).
+Render не поддерживает dynamic client registration, поэтому OAuth-вход OpenCode с ним не
+запускается; используется допустимый вариант с API-ключом из переменной окружения:
+
+1. Создайте API-ключ в Render Dashboard → Account Settings → API Keys.
+2. Задайте его в окружении, где запущен OpenCode, вне репозитория:
+
+   ```powershell
+   $env:RENDER_API_KEY = "rnd_ваш_ключ"
+   ```
+
+   Для постоянного использования можно прописать переменную пользователя Windows или
+   экспортировать её в shell-профиле. В `opencode.json` хранится только ссылка
+   `{env:RENDER_API_KEY}`, сам ключ в Git не попадает.
+
+3. Перезапустите OpenCode или перечитайте конфигурацию и проверьте статус:
+
+   ```powershell
+   opencode.cmd mcp list
+   ```
+
+   Должно отображаться `✓ render connected`. В интерфейсе OpenCode список серверов доступен
+   через `/mcps`.
+
+Если используется OAuth-совместимый клиент, токены сессии хранятся в профиле клиента вне
+репозитория; файлы с сессиями и ключами исключены из Git (`.env*` в `.gitignore`). После
+подключения MCP агенту можно поручить создать сервис, проверить деплой и логи.
+
+### Хранение данных на Render
+
+На бесплатном тарифе Render файловая система контейнера эфемерная, постоянный диск не
+подключается. Поэтому JSON-база `/app/data/db.json` **сбрасывается к seed-состоянию**:
+
+- после перезапуска или повторного деплоя сервиса;
+- после остановки сервиса за 15 минут простоя (бесплатный сервис засыпает).
+
+Созданные на публичном стенде записи и новые типы звонков после этого исчезают. Локально в
+Docker Compose данные сохраняются в томе `booking-data`. Для постоянного хранения на Render
+нужен платный план с persistent disk, смонтированным в `/app/data`.
+
 ## Данные
 
 - База — `apps/api/data/db.json` (в Docker — `/app/data/db.json`), обычный JSON-файл.
 - При отсутствии файла он создаётся из `apps/api/seed/db.seed.json`.
 - Запись выполняется атомарно: временный файл + переименование, под mutex.
 - Чтобы сбросить локальные данные, удалите `apps/api/data/db.json` и перезапустите API.
+- На бесплатном Render файловая система эфемерная: база сбрасывается к seed после
+  перезапуска, деплоя или засыпания сервиса (см. раздел «Деплой на Render и MCP»).
 
 ## Ограничения учебного проекта
 

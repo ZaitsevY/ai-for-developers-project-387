@@ -30,6 +30,10 @@ jobs:
       - name: Install tools from mise
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
 
+      - name: Install Playwright Chromium system dependencies
+        if: runner.os == 'Linux'
+        run: mise exec -- pnpm exec playwright install-deps chromium
+
       - name: Run the same checks as local development
         run: mise run check
 
