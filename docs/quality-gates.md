@@ -55,9 +55,20 @@
 ## Релизы
 
 Release-please настроен через `release-please-config.json` и `.release-please-manifest.json`
-(текущая версия — `1.0.0`, теги вида `v1.2.3`). После merge release PR создаются Git-тег и
+(текущая версия — в `.release-please-manifest.json`, синхронизированном с `package.json`;
+теги вида `v1.2.3`). После merge release PR создаются Git-тег и
 GitHub Release, а `CHANGELOG.md` обновляется разделами на русском языке. Типы `ci`, `chore`,
 `refactor` и `style` в changelog не попадают.
+
+## PR и независимое ревью
+
+- Шаблон PR — `.github/PULL_REQUEST_TEMPLATE.md`: Summary, связи с issue, спецификацией и
+  тикетами, Evidence, Проверки (выбор по последствиям ошибки), Merge Danger (Door, Blast
+  Radius), Откат и чек-лист человека перед merge.
+- Изменения правил календаря и бронирования проходят независимое ревью по критериям из
+  `REVIEW.md`. Все замечания разбираются с исправлением или обоснованным отклонением, хотя бы
+  одно превращается в тест, правило линтера или уточнение инструкций; журнал ревью ведётся в
+  `REVIEW.md`.
 
 Workflow использует секрет `RELEASE_PLEASE_TOKEN`, а без него — `GITHUB_TOKEN`. Для запуска
 CI на release PR нужен personal access token в `RELEASE_PLEASE_TOKEN` (ресурсы, созданные
