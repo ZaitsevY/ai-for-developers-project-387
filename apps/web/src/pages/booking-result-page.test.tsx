@@ -34,4 +34,19 @@ describe("страница результата записи: тема звон�
     expect(await screen.findByText("Вы записаны!")).toBeInTheDocument();
     expect(screen.queryByText("Тема звонка")).not.toBeInTheDocument();
   });
+
+  it("показывает дату записи по московскому дню около полуночи", async () => {
+    mockBookingRequest(
+      makeBooking({
+        topic: "",
+        start: "2026-06-11T21:30:00.000Z",
+        end: "2026-06-11T22:00:00.000Z",
+      }),
+    );
+    renderResultPage();
+
+    expect(await screen.findByText(/12 июня 2026/)).toBeInTheDocument();
+    expect(screen.getByText("00:30–01:00")).toBeInTheDocument();
+    expect(screen.queryByText(/11 июня 2026/)).not.toBeInTheDocument();
+  });
 });

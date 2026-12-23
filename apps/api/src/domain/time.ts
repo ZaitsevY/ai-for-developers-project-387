@@ -1,4 +1,4 @@
-const MOSCOW_TIME_ZONE = "Europe/Moscow";
+export const MOSCOW_TIME_ZONE = "Europe/Moscow";
 
 interface ZonedParts {
   date: string;
@@ -45,8 +45,8 @@ export function getZonedParts(date: Date, timeZone = MOSCOW_TIME_ZONE): ZonedPar
   };
 }
 
-export function toMoscowDate(date: Date): string {
-  return getZonedParts(date).date;
+export function toMoscowDate(date: Date, timeZone = MOSCOW_TIME_ZONE): string {
+  return getZonedParts(date, timeZone).date;
 }
 
 function parseDate(date: string): { year: number; month: number; day: number } {
@@ -68,8 +68,8 @@ export function addDays(date: string, days: number): string {
   return value.toISOString().slice(0, 10);
 }
 
-export function todayInMoscow(now = new Date()): string {
-  return toMoscowDate(now);
+export function todayInMoscow(now = new Date(), timeZone = MOSCOW_TIME_ZONE): string {
+  return toMoscowDate(now, timeZone);
 }
 
 function offsetAt(date: Date, timeZone: string): number {
@@ -114,16 +114,25 @@ export interface BookingWindow {
   to: string;
 }
 
-export function bookingWindow(now = new Date(), windowDays = 14): BookingWindow {
-  const today = todayInMoscow(now);
+export function bookingWindow(
+  now = new Date(),
+  windowDays = 14,
+  timeZone = MOSCOW_TIME_ZONE,
+): BookingWindow {
+  const today = todayInMoscow(now, timeZone);
   return {
     from: addDays(today, 1),
     to: addDays(today, windowDays),
   };
 }
 
-export function isDateInWindow(date: string, now = new Date(), windowDays = 14): boolean {
-  const { from, to } = bookingWindow(now, windowDays);
+export function isDateInWindow(
+  date: string,
+  now = new Date(),
+  windowDays = 14,
+  timeZone = MOSCOW_TIME_ZONE,
+): boolean {
+  const { from, to } = bookingWindow(now, windowDays, timeZone);
   return date >= from && date <= to;
 }
 

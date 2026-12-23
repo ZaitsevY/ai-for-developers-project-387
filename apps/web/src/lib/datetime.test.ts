@@ -5,6 +5,7 @@ import {
   formatMoscowTimeRange,
   getDateLabel,
   pluralizeMinutes,
+  toMoscowDateKey,
 } from "./datetime";
 
 describe("formatMoscowTime", () => {
@@ -31,6 +32,13 @@ describe("getDateLabel", () => {
 
   it("определяет выходной день", () => {
     expect(getDateLabel("2026-06-06").isWeekend).toBe(true);
+  });
+});
+
+describe("toMoscowDateKey", () => {
+  it("определяет московскую дату около полуночи, а не UTC-срез", () => {
+    expect(toMoscowDateKey("2026-06-11T21:30:00.000Z")).toBe("2026-06-12");
+    expect(toMoscowDateKey("2026-06-11T20:59:59.999Z")).toBe("2026-06-11");
   });
 });
 

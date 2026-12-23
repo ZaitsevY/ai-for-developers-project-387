@@ -12,6 +12,10 @@ export function formatMoscowDateTime(value: string): string {
   return format(toMoscow(value), "d MMMM yyyy, HH:mm", { locale: ru });
 }
 
+export function toMoscowDateKey(value: string): string {
+  return format(toMoscow(value), "yyyy-MM-dd");
+}
+
 export function formatMoscowTime(value: string): string {
   return format(toMoscow(value), "HH:mm", { locale: ru });
 }
