@@ -35,7 +35,18 @@ jobs:
         run: mise exec -- pnpm exec playwright install-deps chromium
 
       - name: Run the same checks as local development
+        env:
+          BROWSER_ARTIFACT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: mise run check
+
+      - name: Upload browser artifacts
+        if: always() && runner.os == 'Linux'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: browser-e2e-${{ github.event.pull_request.head.sha || github.sha }}
+          path: browser-artifacts
+          retention-days: 14
+          if-no-files-found: warn
 
   docker:
     name: Docker image

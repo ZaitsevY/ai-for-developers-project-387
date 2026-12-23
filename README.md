@@ -176,7 +176,7 @@ mise run codegen
 | `mise run test`           | Unit и integration-тесты API и web                                                                  |
 | `mise run build`          | Сборка API и SPA                                                                                    |
 | `mise run smoke`          | Сборка и smoke-проверка запущенного API                                                             |
-| `mise run test:browser`   | Сборка и браузерный E2E-сценарий с настоящим сервером                                               |
+| `mise run test:browser`   | Сборка и браузерные E2E-сценарии с настоящим сервером и артефактами                                 |
 | `mise run perf`           | Сборка и проверка скорости отклика страниц приложения                                               |
 | `mise run knip`           | Ищет неиспользуемые файлы, экспорты и зависимости                                                   |
 | `mise run deps`           | Проверяет единые версии зависимостей в workspace                                                    |
@@ -191,6 +191,16 @@ mise run codegen
 
 `mise run check` — та же команда, которую вызывает GitHub Actions и Git pre-commit hook
 (`hk.pkl`). Это гарантирует одинаковые проверки локально и в CI.
+
+Браузерный E2E (`scripts/browser-test.mjs`) выполняет два сценария: основной (гость
+указывает тему «Обсудить проект», бронирует слот, видит тему на странице результата и в
+кабинете организатора) и соседний негативный (201 эмодзи в теме показывает ошибку и
+блокирует подтверждение без POST `/api/bookings`, после сокращения до 101 эмодзи ошибка
+исчезает). Для каждого сценария сохраняются Playwright trace и ключевые скриншоты, а в
+`browser-artifacts/summary.md` и `summary.json` — head SHA (`BROWSER_ARTIFACT_SHA` или
+`git rev-parse HEAD`) и статусы сценариев. Каталог `browser-artifacts/` исключён из Git и
+Prettier. В CI Linux-джоба загружает его как артефакт `browser-e2e-<head-sha>` даже при
+падении проверки, чтобы человек мог скачать trace и сверить SHA и результат до merge.
 
 Дополнительно проверяются GitHub Actions (jactionlint), Dockerfile (Hadolint),
 зависимости (OSV-Scanner), Git-история на секреты (Betterleaks), мёртвый код (Knip),

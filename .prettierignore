@@ -6,6 +6,7 @@ coverage
 pnpm-lock.yaml
 mise.lock
 apps/api/data
+browser-artifacts
 packages/api-spec/openapi
 packages/api-client/src/generated
 .github/workflows/hexlet-check.yml
