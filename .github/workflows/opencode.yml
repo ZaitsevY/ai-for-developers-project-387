@@ -40,6 +40,8 @@ jobs:
           IS_PULL_REQUEST: ${{ github.event.issue.pull_request != null }}
           REVIEW_PR_NUMBER: ${{ github.event.pull_request.number }}
           MAX_RUNS_PER_PR: ${{ vars.OPENCODE_MAX_RUNS_PER_PR || '3' }}
+          SERVER_URL: ${{ github.server_url }}
+          RUN_ID: ${{ github.run_id }}
         run: |
           set -euo pipefail
 
@@ -59,6 +61,13 @@ jobs:
             exit 1
           fi
 
+          head_sha=$(gh api "repos/$REPO/pulls/$pr_number" --jq '.head.sha')
+          if [[ -z "$head_sha" ]]; then
+            echo "::error::Не удалось определить head SHA PR #$pr_number."
+            exit 1
+          fi
+          run_url="$SERVER_URL/$REPO/actions/runs/$RUN_ID"
+
           count_comments() {
             local endpoint="$1"
             gh api --paginate "repos/$REPO/$endpoint" --jq '
@@ -75,17 +84,23 @@ jobs:
           review_count=$(count_comments "pulls/$pr_number/comments")
           count=$((issue_count + review_count))
 
-          echo "Использовано запусков на PR #$pr_number: $count, лимит: $MAX_RUNS_PER_PR"
+          echo "PR #$pr_number, head SHA: $head_sha"
+          echo "Использовано запусков на PR: $count, лимит: $MAX_RUNS_PER_PR"
+          echo "Логи запуска: $run_url"
           if (( count <= MAX_RUNS_PER_PR )); then
             echo "allowed=true" >> "$GITHUB_OUTPUT"
           else
             echo "allowed=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Лимит запусков OpenCode на PR #$pr_number исчерпан ($count > $MAX_RUNS_PER_PR). Модель не вызывается."
+            echo "::error title=Лимит запусков OpenCode::Лимит запусков OpenCode на PR #$pr_number исчерпан ($count > $MAX_RUNS_PER_PR). Модель не вызывается. Head SHA: $head_sha. Логи: $run_url"
             {
               echo "### OpenCode: лимит запусков исчерпан"
               echo ""
-              echo "На PR #$pr_number найдено запускающих комментариев: $count при лимите $MAX_RUNS_PER_PR. Вызов модели пропущен."
+              echo "**Причина:** на PR #$pr_number найдено запускающих комментариев: $count при лимите $MAX_RUNS_PER_PR. Вызов модели пропущен."
+              echo ""
+              echo "- **Head SHA:** \`$head_sha\`"
+              echo "- **Логи запуска:** $run_url"
             } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
           fi
 
       - name: Checkout repository
