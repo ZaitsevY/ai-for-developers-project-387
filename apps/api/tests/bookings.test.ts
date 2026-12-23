@@ -353,11 +353,44 @@ describe("тема звонка", () => {
     expect(upcoming.json<Booking[]>()).toHaveLength(0);
   });
 
-  it("отклоняет тему с переводом строки и не создаёт запись", async () => {
+  it("принимает тему из 101 эмодзи и отклоняет из 201 эмодзи", async () => {
+    const slot = await getAvailability(context.app, "mt-intro-30");
+    const start = startAt(slot.days[0]!.date, 10, 0);
+    const acceptedTopic = "😀".repeat(101);
+
+    const accepted = await createBooking("mt-intro-30", start, acceptedTopic);
+    expect(accepted.statusCode).toBe(201);
+    expect(accepted.json<Booking>().topic).toBe(acceptedTopic);
+
+    const rejected = await createBooking("mt-intro-30", start, "😀".repeat(201));
+    expect(rejected.statusCode).toBe(400);
+    expect(rejected.headers["content-type"]).toContain("application/problem+json");
+    expect(rejected.json<ProblemResponse>().code).toBe("VALIDATION_ERROR");
+
+    const byId = await context.app.inject({
+      method: "GET",
+      url: `/api/bookings/${accepted.json<Booking>().id}`,
+    });
+    expect(byId.json<Booking>().topic).toBe(acceptedTopic);
+
+    const upcoming = await context.app.inject({
+      method: "GET",
+      url: "/api/owner/bookings/upcoming",
+    });
+    expect(upcoming.json<Booking[]>()).toHaveLength(1);
+  });
+
+  it("отклоняет тему с переводом строки, включая края, и не создаёт запись", async () => {
     const slot = await getAvailability(context.app, "mt-intro-30");
     const start = startAt(slot.days[0]!.date, 10, 0);
 
-    for (const topic of ["Обсудить\nпроект", "Обсудить\rпроект"]) {
+    for (const topic of [
+      "Обсудить\nпроект",
+      "Обсудить\rпроект",
+      "\nОбсудить",
+      "Обсудить\n",
+      "\r\n",
+    ]) {
       const response = await createBooking("mt-intro-30", start, topic);
       expect(response.statusCode).toBe(400);
       expect(response.headers["content-type"]).toContain("application/problem+json");
