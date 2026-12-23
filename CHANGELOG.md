@@ -1,5 +1,30 @@
 # Changelog
 
+## [1.4.0](https://github.com/ZaitsevY/ai-for-developers-project-387/compare/v1.3.0...v1.4.0) (2026-12-23)
+
+
+### Новые возможности
+
+* закрыть замечания ревью [#6](https://github.com/ZaitsevY/ai-for-developers-project-387/issues/6) и добавить воспроизводимые проверки ([#19](https://github.com/ZaitsevY/ai-for-developers-project-387/issues/19)) ([21d84d7](https://github.com/ZaitsevY/ai-for-developers-project-387/commit/21d84d719e2de094737b0c2f77375b4954d74279))
+
+
+### Исправления
+
+* **api:** отклонять переводы строк до trim и считать тему в символах ([#20](https://github.com/ZaitsevY/ai-for-developers-project-387/issues/20)) ([5c051bc](https://github.com/ZaitsevY/ai-for-developers-project-387/commit/5c051bcfb57686c55baaa5e9d5f01e7089bf30ab))
+* **web:** считать лимит темы по code points и связать подсказку с полем ([#21](https://github.com/ZaitsevY/ai-for-developers-project-387/issues/21)) ([9894501](https://github.com/ZaitsevY/ai-for-developers-project-387/commit/9894501c1d4e16725bbcc3701637a6e6e487945b))
+* закрыть замечания независимого ревью календаря и времени ([#24](https://github.com/ZaitsevY/ai-for-developers-project-387/issues/24)) ([50f10cc](https://github.com/ZaitsevY/ai-for-developers-project-387/commit/50f10cc8f535f6b88050bed0195c73806c621e5c))
+
+
+### Документация
+
+* актуализировать версию релиза, добавить шаблон PR и критерии REVIEW.md ([#24](https://github.com/ZaitsevY/ai-for-developers-project-387/issues/24)) ([95a0404](https://github.com/ZaitsevY/ai-for-developers-project-387/commit/95a0404e09ffcab989bbcf947c02b38b9266d619))
+* зафиксировать отчёт и повторную проверку ревью в REVIEW.md ([#24](https://github.com/ZaitsevY/ai-for-developers-project-387/issues/24)) ([9cf0a24](https://github.com/ZaitsevY/ai-for-developers-project-387/commit/9cf0a2408a578ba6e130b94f87b6ac1c5a187101))
+
+
+### Тесты
+
+* **e2e:** покрыть основной и негативный сценарии темы с артефактом для SHA ([#23](https://github.com/ZaitsevY/ai-for-developers-project-387/issues/23)) ([701f321](https://github.com/ZaitsevY/ai-for-developers-project-387/commit/701f321de4d536447a56fc3acf8406bf860c4a12))
+
 ## [1.3.0](https://github.com/ZaitsevY/ai-for-developers-project-387/compare/v1.2.0...v1.3.0) (2026-12-22)
 
 
