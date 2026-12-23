@@ -19,8 +19,6 @@ const meetingTypeSchema = z.object({
 });
 export type MeetingType = z.infer<typeof meetingTypeSchema>;
 
-const TOPIC_MAX_LENGTH = 200;
-
 const bookingSchema = z.object({
   id: z.string().min(1),
   meetingTypeId: z.string().min(1),
@@ -50,20 +48,59 @@ export const meetingTypeInputSchema = z
 
 export type MeetingTypeInput = z.infer<typeof meetingTypeInputSchema>;
 
-function isParsableDate(value: string): boolean {
-  return !Number.isNaN(Date.parse(value));
+const UTC_DATE_TIME_PATTERN = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?Z$/;
+
+function isUtcDateTime(value: string): boolean {
+  const match = UTC_DATE_TIME_PATTERN.exec(value);
+  if (!match) {
+    return false;
+  }
+
+  const [, yearText, monthText, dayText, hourText, minuteText, secondText, fractionText] = match;
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  const hour = Number(hourText);
+  const minute = Number(minuteText);
+  const second = Number(secondText);
+  const millisecond = Number((fractionText ?? "").padEnd(3, "0") || "0");
+
+  const candidate = new Date(0);
+  candidate.setUTCFullYear(year, month - 1, day);
+  candidate.setUTCHours(hour, minute, second, millisecond);
+
+  return (
+    candidate.getUTCFullYear() === year &&
+    candidate.getUTCMonth() === month - 1 &&
+    candidate.getUTCDate() === day &&
+    candidate.getUTCHours() === hour &&
+    candidate.getUTCMinutes() === minute &&
+    candidate.getUTCSeconds() === second &&
+    candidate.getUTCMilliseconds() === millisecond
+  );
 }
+
+const TOPIC_MAX_LENGTH = 200;
+
+const bookingTopicSchema = z
+  .string()
+  .superRefine((value, context) => {
+    if (/[\r\n]/.test(value)) {
+      context.addIssue({
+        code: "custom",
+        message: "Тема звонка должна быть одной строкой",
+      });
+    }
+  })
+  .transform((value) => value.trim())
+  .refine((value) => [...value].length <= TOPIC_MAX_LENGTH, "Не больше 200 символов")
+  .default("");
 
 export const createBookingInputSchema = z
   .object({
     meetingTypeId: z.string().min(1),
-    start: z.string().refine(isParsableDate, "Некорректная дата и время начала"),
-    topic: z
-      .string()
-      .trim()
-      .max(TOPIC_MAX_LENGTH, "Не больше 200 символов")
-      .refine((value) => !/[\r\n]/.test(value), "Тема звонка должна быть одной строкой")
-      .default(""),
+    start: z.string().refine(isUtcDateTime, "Некорректная дата и время начала"),
+    topic: bookingTopicSchema,
   })
   .strict();
 

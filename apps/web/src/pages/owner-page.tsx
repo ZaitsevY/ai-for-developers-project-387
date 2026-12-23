@@ -13,6 +13,7 @@ import {
   formatMoscowTimeRange,
   getDateLabel,
   pluralizeMinutes,
+  toMoscowDateKey,
 } from "../lib/datetime";
 import { getErrorMessage } from "../lib/errors";
 import {
@@ -103,7 +104,7 @@ export function OwnerPage() {
                           </p>
                         ) : null}
                         <p className="text-muted-foreground text-sm">
-                          {formatDateFull(booking.start.slice(0, 10))},{" "}
+                          {formatDateFull(toMoscowDateKey(booking.start))},{" "}
                           {formatMoscowTimeRange(booking.start, booking.end)} МСК
                         </p>
                       </div>
@@ -158,7 +159,7 @@ export function OwnerPage() {
                 ) : (
                   <ul className="space-y-3">
                     {meetingTypesQuery.data.map((meetingType) => {
-                      const createdLabel = getDateLabel(meetingType.createdAt.slice(0, 10));
+                      const createdLabel = getDateLabel(toMoscowDateKey(meetingType.createdAt));
                       return (
                         <li
                           key={meetingType.id}

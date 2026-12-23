@@ -36,6 +36,11 @@ describe("bookingWindow", () => {
     expect(isDateInWindow("2026-06-25", now)).toBe(false);
   });
 
+  it("определяет завтра по московскому дню около полуночи", () => {
+    const now = new Date("2026-06-10T21:30:00.000Z");
+    expect(bookingWindow(now)).toEqual({ from: "2026-06-12", to: "2026-06-25" });
+  });
+
   it("корректно переходит через границу месяца", () => {
     expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
     expect(addDays("2026-03-01", -1)).toBe("2026-02-28");

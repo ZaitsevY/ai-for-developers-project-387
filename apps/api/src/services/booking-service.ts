@@ -1,18 +1,14 @@
 import { randomUUID } from "node:crypto";
 import type { Database } from "../db/database.js";
 import { ApiProblem } from "../domain/errors.js";
-import {
-  generateDaySlots,
-  rangesOverlap,
-  WORKDAY_END_MINUTES,
-  WORKDAY_START_MINUTES,
-} from "../domain/slots.js";
+import { generateDaySlots, rangesOverlap } from "../domain/slots.js";
 import {
   bookingWindow,
   eachDate,
   getZonedParts,
   isDateInWindow,
   toMoscowDate,
+  zonedDateTimeToUtc,
 } from "../domain/time.js";
 import type {
   Booking,
@@ -90,11 +86,11 @@ export class BookingService {
 
   getAvailability(meetingTypeId: string, now = new Date()): AvailabilityDto {
     const meetingType = this.getMeetingType(meetingTypeId);
-    const { from, to } = bookingWindow(now, this.options.windowDays);
+    const { from, to } = bookingWindow(now, this.options.windowDays, this.options.timeZone);
     const bookings = this.db.data.bookings;
 
     const days = eachDate(from, to).map((date) => {
-      const slots = generateDaySlots(date, meetingType.durationMinutes)
+      const slots = generateDaySlots(date, meetingType.durationMinutes, this.options.timeZone)
         .filter((slot) => {
           return !bookings.some((booking) =>
             rangesOverlap(slot.start, slot.end, new Date(booking.start), new Date(booking.end)),
@@ -123,16 +119,16 @@ export class BookingService {
       const durationMinutes = this.ensureDuration(meetingType.durationMinutes);
       const start = new Date(input.start);
 
-      const moscowDate = toMoscowDate(start);
-      const window = bookingWindow(now, this.options.windowDays);
-      if (!isDateInWindow(moscowDate, now, this.options.windowDays)) {
+      const moscowDate = toMoscowDate(start, this.options.timeZone);
+      const window = bookingWindow(now, this.options.windowDays, this.options.timeZone);
+      if (!isDateInWindow(moscowDate, now, this.options.windowDays, this.options.timeZone)) {
         throw ApiProblem.outsideWindow(window.from, window.to);
       }
 
       const end = new Date(start.getTime() + durationMinutes * 60_000);
       this.ensureWorkingHours(start, end);
 
-      const alignedSlot = generateDaySlots(moscowDate, durationMinutes).find(
+      const alignedSlot = generateDaySlots(moscowDate, durationMinutes, this.options.timeZone).find(
         (slot) => slot.start.getTime() === start.getTime(),
       );
       if (!alignedSlot) {
@@ -189,12 +185,12 @@ export class BookingService {
   private ensureWorkingHours(start: Date, end: Date): void {
     const startParts = getZonedParts(start, this.options.timeZone);
     const endParts = getZonedParts(end, this.options.timeZone);
-    const startMinutes = startParts.hour * 60 + startParts.minute;
-    const endMinutes = endParts.hour * 60 + endParts.minute;
+    const workdayStart = zonedDateTimeToUtc(startParts.date, 9, 0, this.options.timeZone);
+    const workdayEnd = zonedDateTimeToUtc(startParts.date, 18, 0, this.options.timeZone);
 
     const outside =
-      startMinutes < WORKDAY_START_MINUTES ||
-      endMinutes > WORKDAY_END_MINUTES ||
+      start.getTime() < workdayStart.getTime() ||
+      end.getTime() > workdayEnd.getTime() ||
       startParts.date !== endParts.date;
 
     if (outside) {

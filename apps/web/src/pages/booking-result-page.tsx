@@ -11,6 +11,7 @@ import {
   formatMoscowTimeRange,
   getDateLabel,
   pluralizeMinutes,
+  toMoscowDateKey,
 } from "../lib/datetime";
 import { getErrorMessage } from "../lib/errors";
 import { useBooking } from "../lib/queries";
@@ -55,7 +56,7 @@ export function BookingResultPage() {
   }
 
   const booking = bookingQuery.data;
-  const date = booking.start.slice(0, 10);
+  const date = toMoscowDateKey(booking.start);
   const label = getDateLabel(date);
 
   return (
