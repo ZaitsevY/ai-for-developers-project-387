@@ -1,4 +1,4 @@
-import type { Slot } from "@booking/api-client";
+import { createBookingInputTopicMax, type Slot } from "@booking/api-client";
 import { ArrowLeft, CalendarCheck2, Clock3, Loader2 } from "lucide-react";
 import { useId, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -16,12 +16,11 @@ import { formatDateFull, formatMoscowTimeRange, pluralizeMinutes } from "../lib/
 import { getErrorMessage, isSlotTaken } from "../lib/errors";
 import { useAvailability, useCreateBooking, useMeetingType } from "../lib/queries";
 
-const TOPIC_MAX_LENGTH = 200;
-
 export function BookingPage() {
   const { meetingTypeId } = useParams<{ meetingTypeId: string }>();
   const navigate = useNavigate();
   const topicInputId = useId();
+  const topicHintId = useId();
   const topicErrorId = useId();
 
   const meetingTypeQuery = useMeetingType(meetingTypeId);
@@ -38,7 +37,7 @@ export function BookingPage() {
   const activeDate = activeDay?.date ?? null;
 
   const trimmedTopic = topic.trim();
-  const isTopicTooLong = trimmedTopic.length > TOPIC_MAX_LENGTH;
+  const isTopicTooLong = [...trimmedTopic].length > createBookingInputTopicMax;
 
   function handleConfirm() {
     if (!meetingTypeId || !selectedSlot || isTopicTooLong) {
@@ -209,7 +208,9 @@ export function BookingPage() {
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <Label htmlFor={topicInputId}>Тема звонка</Label>
-                <span className="text-muted-foreground text-xs">Необязательно</span>
+                <span id={topicHintId} className="text-muted-foreground text-xs">
+                  Необязательно
+                </span>
               </div>
               <Input
                 id={topicInputId}
@@ -217,11 +218,11 @@ export function BookingPage() {
                 onChange={(event) => setTopic(event.target.value)}
                 placeholder="Например, обсудить проект"
                 aria-invalid={isTopicTooLong || undefined}
-                aria-describedby={isTopicTooLong ? topicErrorId : undefined}
+                aria-describedby={isTopicTooLong ? `${topicHintId} ${topicErrorId}` : topicHintId}
               />
               {isTopicTooLong ? (
                 <p id={topicErrorId} className="text-destructive text-xs">
-                  Не больше 200 символов
+                  Не больше {createBookingInputTopicMax} символов
                 </p>
               ) : null}
             </div>

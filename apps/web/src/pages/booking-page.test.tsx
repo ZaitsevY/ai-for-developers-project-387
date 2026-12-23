@@ -35,7 +35,9 @@ describe("страница бронирования: тема звонка", () 
 
     const input = await screen.findByLabelText("Тема звонка");
     expect(input).toHaveAttribute("placeholder", "Например, обсудить проект");
-    expect(screen.getByText("Необязательно")).toBeInTheDocument();
+    const hint = screen.getByText("Необязательно");
+    expect(hint.id).toBeTruthy();
+    expect(input).toHaveAttribute("aria-describedby", hint.id);
   });
 
   it("подтверждает запись с пустой темой и не отправляет topic", async () => {
@@ -88,6 +90,35 @@ describe("страница бронирования: тема звонка", () 
 
     fireEvent.click(await screen.findByRole("button", { name: /^10:00/ }));
     const confirm = screen.getByRole("button", { name: "Подтвердить запись" });
+    expect(confirm).toBeDisabled();
+
+    fireEvent.click(confirm);
+    await Promise.resolve();
+    const bookingRequests = fetchMock.mock.calls.filter(([url]) =>
+      String(url).includes("/api/bookings"),
+    );
+    expect(bookingRequests).toHaveLength(0);
+  });
+
+  it("считает лимит темы в пользовательских символах и связывает подсказку с ошибкой", async () => {
+    const fetchMock = mockBookingApi(() => jsonResponse(makeBooking(), 201));
+    renderBookingPage();
+
+    const input = await screen.findByLabelText("Тема звонка");
+    const hint = screen.getByText("Необязательно");
+
+    fireEvent.change(input, { target: { value: "😀".repeat(101) } });
+    expect(screen.queryByText("Не больше 200 символов")).not.toBeInTheDocument();
+    expect(input).toHaveAttribute("aria-describedby", hint.id);
+
+    fireEvent.click(await screen.findByRole("button", { name: /^10:00/ }));
+    const confirm = screen.getByRole("button", { name: "Подтвердить запись" });
+    expect(confirm).toBeEnabled();
+
+    fireEvent.change(input, { target: { value: "😀".repeat(201) } });
+    const error = screen.getByText("Не больше 200 символов");
+    expect(error.id).toBeTruthy();
+    expect(input).toHaveAttribute("aria-describedby", `${hint.id} ${error.id}`);
     expect(confirm).toBeDisabled();
 
     fireEvent.click(confirm);
