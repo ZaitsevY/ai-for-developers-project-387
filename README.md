@@ -321,6 +321,43 @@ Workflows вызывают `node scripts/agent/*.mjs` на системном No
 Самооценка выполнения требований и остаточные ручные шаги —
 [docs/agent-self-assessment.md](docs/agent-self-assessment.md).
 
+### Живая проверка после merge
+
+Новые workflows начинают работать только после merge в ветку по умолчанию `main`: до этого
+GitHub не видит их триггеры и `workflow_dispatch`, а скрипты выкладываются из checkout `main`.
+Команды с `fix` требуют секрета `AGENT_GITHUB_TOKEN` — без него preflight завершает запуск
+понятным комментарием и ошибкой; команды без `fix` работают с `GITHUB_TOKEN` и
+`OPENCODE_API_KEY`.
+
+1. **Плановый отчёт вручную.** После merge запустите:
+
+   ```bash
+   gh workflow run agent-report.yml --repo ZaitsevY/ai-for-developers-project-387 --ref main
+   ```
+
+   Затем посмотрите запуск (`gh run list --repo ZaitsevY/ai-for-developers-project-387 --workflow agent-report.yml` или `gh run view <run_id> --repo ZaitsevY/ai-for-developers-project-387`) и скачайте артефакт `agent-report-<run_id>-<attempt>`:
+
+   ```bash
+   gh run download <run_id> --repo ZaitsevY/ai-for-developers-project-387 --name agent-report-<run_id>-<attempt>
+   ```
+
+   Внутри — `report.md`, `report.json`, `context.md` и JSONL-события; в Git отчёты не
+   коммитятся, а новые находки создаются как issues с меткой `agent-finding` без дублей при
+   повторном запуске.
+
+2. **Автотриаж и `/opencode fix` в issue.** Создайте новую issue: `agent-triage.yml` выставит
+   одну из канонических меток и комментарий с маркером `<!-- agent-triage:start -->`. Затем
+   отправьте в комментарии к issue `/opencode fix <задача>` — агент создаст или переиспользует
+   ветку `agent/issue-<n>` и откроет PR с `Closes #<n>`.
+
+3. **Авторевью PR.** Опубликуйте обычный PR в `main` (не draft и не из fork): `agent-review.yml`
+   оставит review с маркером `<!-- agent-review: <head-sha> -->`. Число запускающих
+   комментариев на PR ограничено переменной `OPENCODE_MAX_RUNS_PER_PR` (по умолчанию `3`);
+   сверх лимита модель не вызывается, а preflight пишет `::error`, summary и комментарий в PR.
+
+Подробности архитектуры и ограничений — в [docs/agents/workflows.md](docs/agents/workflows.md),
+остаточные ручные шаги и самооценка — в [docs/agent-self-assessment.md](docs/agent-self-assessment.md).
+
 ## Соглашение о коммитах
 
 Сообщения коммитов следуют [Conventional Commits](https://www.conventionalcommits.org/):
