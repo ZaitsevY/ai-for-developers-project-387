@@ -324,10 +324,12 @@ Workflows вызывают `node scripts/agent/*.mjs` на системном No
 ### Живая проверка после merge
 
 Новые workflows начинают работать только после merge в ветку по умолчанию `main`: до этого
-GitHub не видит их триггеры и `workflow_dispatch`, а скрипты выкладываются из checkout `main`.
-Команды с `fix` требуют секрета `AGENT_GITHUB_TOKEN` — без него preflight завершает запуск
-понятным комментарием и ошибкой; команды без `fix` работают с `GITHUB_TOKEN` и
-`OPENCODE_API_KEY`.
+не активны триггеры `issues`, `issue_comment`, `schedule` и `workflow_dispatch`, а скрипты
+выкладываются из checkout `main`. Исключение — `agent-review.yml`: GitHub может запустить его
+на `pull_request` ещё до merge, но пока скриптов нет в ветке по умолчанию, шаг проверки
+пропускает установку OpenCode и вызов модели с notice. Команды с `fix` требуют секрета
+`AGENT_GITHUB_TOKEN` — без него preflight завершает запуск понятным комментарием и ошибкой;
+команды без `fix` работают с `GITHUB_TOKEN` и `OPENCODE_API_KEY`.
 
 1. **Плановый отчёт вручную.** После merge запустите:
 
@@ -348,12 +350,13 @@ GitHub не видит их триггеры и `workflow_dispatch`, а скри
 2. **Автотриаж и `/opencode fix` в issue.** Создайте новую issue: `agent-triage.yml` выставит
    одну из канонических меток и комментарий с маркером `<!-- agent-triage:start -->`. Затем
    отправьте в комментарии к issue `/opencode fix <задача>` — агент создаст или переиспользует
-   ветку `agent/issue-<n>` и откроет PR с `Closes #<n>`.
+   ветку `agent/issue-<n>` и откроет PR с `Closes #<n>`. Число запускающих комментариев на PR
+   для `opencode.yml` ограничено переменной `OPENCODE_MAX_RUNS_PER_PR` (по умолчанию `3`);
+   сверх лимита модель не вызывается, а preflight пишет `::error`, summary и комментарий в PR.
+   Авторевью эта переменная не ограничивает.
 
 3. **Авторевью PR.** Опубликуйте обычный PR в `main` (не draft и не из fork): `agent-review.yml`
-   оставит review с маркером `<!-- agent-review: <head-sha> -->`. Число запускающих
-   комментариев на PR ограничено переменной `OPENCODE_MAX_RUNS_PER_PR` (по умолчанию `3`);
-   сверх лимита модель не вызывается, а preflight пишет `::error`, summary и комментарий в PR.
+   оставит review с маркером `<!-- agent-review: <head-sha> -->`.
 
 Подробности архитектуры и ограничений — в [docs/agents/workflows.md](docs/agents/workflows.md),
 остаточные ручные шаги и самооценка — в [docs/agent-self-assessment.md](docs/agent-self-assessment.md).
