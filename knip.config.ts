@@ -1,6 +1,13 @@
 import type { KnipConfig } from "knip";
 
 const config: KnipConfig = {
+  workspaces: {
+    ".": {
+      // Agent scripts are launched by workflows. Explicit entries keep them visible even when a
+      // workflow checks out PR code into an isolated `path: pr` directory for trusted-scripts isolation.
+      entry: ["scripts/agent/*.mjs"],
+    },
+  },
   ignore: [
     // Vendored code of installed skills: their file layout is set by the skill authors.
     ".agents/**",

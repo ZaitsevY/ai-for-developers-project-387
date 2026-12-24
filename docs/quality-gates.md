@@ -48,9 +48,18 @@
   уже открытые issues с этой меткой по маркеру маршрута.
 - `.github/workflows/release-please.yml` на push в `main` поддерживает release pull request:
   release-please поднимает версию в `package.json` и `CHANGELOG.md` по Conventional Commits.
+- `.github/workflows/opencode.yml` обрабатывает команды `/oc` и `/opencode` в issue и PR,
+  включает защиту автора, fork-guard, лимит запусков на PR и агентские правки с созданием PR.
+- `.github/workflows/agent-triage.yml` автоматически триажит новые и обновлённые issues по
+  пяти каноническим меткам; `.github/workflows/agent-review.yml` публикует авторевью PR с
+  inline-замечаниями по diff; `.github/workflows/agent-report.yml` раз в сутки формирует
+  артефакт отчёта и заводит issues по новым находкам с меткой `agent-finding`.
 - `.github/workflows/hexlet-check.yml` принадлежит проверяющей системе и не редактируется.
 
-В `ci.yml`, `security.yml`, `performance.yml` и `release-please.yml` actions запинены полными SHA. Обновляет их Renovate вместе с зависимостями.
+В `ci.yml`, `security.yml`, `performance.yml`, `release-please.yml`, `opencode.yml` и
+агентских workflows actions запинены полными SHA. Обновляет их Renovate вместе с
+зависимостями. Устройство агентских workflows и промпты описаны в
+[docs/agents/workflows.md](docs/agents/workflows.md).
 
 ## Релизы
 
@@ -80,12 +89,14 @@ CI на release PR нужен personal access token в `RELEASE_PLEASE_TOKEN` (�
 Исключения должны быть узкими: конкретный путь или пакет, причина и решение человека.
 Для security-исключений обязательна дата пересмотра.
 
-| Файл               | Исключение                                                                                                                        |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| `osv-scanner.toml` | `tar@7.5.24` игнорируется до 2027-01-31: TypeSpec 1.18 импортирует удалённый в tar 8 subpath `tar/extract`, исправленной 7.x нет. |
-| `knip.config.ts`   | `@typespec/*` импортируются из `.tsp`, `pino-pretty` указан строкой в transport, экспорты shadcn/ui нужны для переиспользования.  |
+| Файл                       | Исключение                                                                                                                                                                                                                                                                           |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `osv-scanner.toml`         | `tar@7.5.24` игнорируется до 2027-01-31: TypeSpec 1.18 импортирует удалённый в tar 8 subpath `tar/extract`, исправленной 7.x нет.                                                                                                                                                    |
+| `knip.config.ts`           | `@typespec/*` импортируются из `.tsp`, `pino-pretty` указан строкой в transport, экспорты shadcn/ui нужны для переиспользования; `scripts/agent/*.mjs` перечислены в `workspaces["."].entry`, потому что Knip не видит запуск скриптов из workflow с checkout PR в подкаталог `pr/`. |     |
+| `.github/jactionlint.yaml` | `dangerous-triggers` только для `.github/workflows/opencode.yml` до 2027-06-30: триггер по комментарию — сама фича; job проверяет `OWNER`/`MEMBER`/`COLLABORATOR`, trust-скрипты из default branch, preflight и не передаёт секреты дочернему процессу.                              |
 
 При обновлении TypeSpec или появлении исправленного tar исключение нужно пересмотреть.
+Исключение jactionlint пересматривается до указанной даты или при изменении триггеров.
 
 ## Renovate
 
