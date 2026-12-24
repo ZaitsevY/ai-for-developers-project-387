@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.0](https://github.com/ZaitsevY/ai-for-developers-project-387/compare/v1.4.0...v1.5.0) (2026-12-24)
+
+
+### Новые возможности
+
+* агентские workflows OpenCode ([#27](https://github.com/ZaitsevY/ai-for-developers-project-387/issues/27)) ([b252607](https://github.com/ZaitsevY/ai-for-developers-project-387/commit/b252607d2e0db2badf120759bab9c22cec0af06e))
+* добавить агентские workflows OpenCode ([#27](https://github.com/ZaitsevY/ai-for-developers-project-387/issues/27)) ([ecb9c63](https://github.com/ZaitsevY/ai-for-developers-project-387/commit/ecb9c63fc68c81340313dbd82c812071232dff28))
+
 ## [1.4.0](https://github.com/ZaitsevY/ai-for-developers-project-387/compare/v1.3.0...v1.4.0) (2026-12-23)
 
 
