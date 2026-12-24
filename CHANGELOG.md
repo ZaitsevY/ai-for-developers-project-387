@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.5.1](https://github.com/ZaitsevY/ai-for-developers-project-387/compare/v1.5.0...v1.5.1) (2026-12-24)
+
+
+### Документация
+
+* describe post-merge live verification in README ([#33](https://github.com/ZaitsevY/ai-for-developers-project-387/issues/33)) ([05d83f7](https://github.com/ZaitsevY/ai-for-developers-project-387/commit/05d83f782a21320daf3cdf20ec4cd1bb42c4ce3c))
+* describe post-merge live verification in README ([#33](https://github.com/ZaitsevY/ai-for-developers-project-387/issues/33)) ([3607804](https://github.com/ZaitsevY/ai-for-developers-project-387/commit/3607804b39da3f1ceaf0c58ae7bf7005ee18bbd5))
+* **readme:** clarify workflow activation and run limit ([#33](https://github.com/ZaitsevY/ai-for-developers-project-387/issues/33)) ([65c6546](https://github.com/ZaitsevY/ai-for-developers-project-387/commit/65c6546258affd830652f7982b207ae9f3d22766))
+
 ## [1.5.0](https://github.com/ZaitsevY/ai-for-developers-project-387/compare/v1.4.0...v1.5.0) (2026-12-24)
 
 
