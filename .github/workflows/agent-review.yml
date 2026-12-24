@@ -1,0 +1,77 @@
+name: Agent review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    name: Auto review pull request
+    if: |
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !github.event.pull_request.draft &&
+      !startsWith(github.head_ref, 'release-please--') &&
+      !startsWith(github.head_ref, 'renovate/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      OPENCODE_MODEL: opencode/deepseek-v4.1-flash-free
+    steps:
+      - name: Checkout workflow scripts from the default branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Checkout pull request head into isolated directory
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Check trusted review scripts are available
+        id: scripts
+        run: |
+          if [ -f scripts/agent/install-opencode.mjs ] && [ -f scripts/agent/review.mjs ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Скрипты авторевью появятся в ветке по умолчанию после merge; запуск пропущен."
+          fi
+
+      - name: Install OpenCode CLI
+        if: steps.scripts.outputs.ready == 'true'
+        run: node scripts/agent/install-opencode.mjs
+
+      - name: Run auto review
+        if: steps.scripts.outputs.ready == 'true'
+        env:
+          AGENT_REPORT_DIR: ${{ runner.temp }}/agent-reports
+          PR_WORKSPACE: ${{ github.workspace }}/pr
+          GH_TOKEN: ${{ github.token }}
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/agent/review.mjs
+
+      - name: Upload review artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: agent-review-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/agent-reports
+          retention-days: 14
+          if-no-files-found: ignore

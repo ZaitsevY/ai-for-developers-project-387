@@ -20,101 +20,62 @@ jobs:
       (contains(github.event.comment.body, '/oc') || contains(github.event.comment.body, '/opencode'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      # Action v1.2.28 запускает `opencode github run`, который удалён в opencode 2.x.
-      VERSION: "1.19.6"
     permissions:
       contents: read
-      issues: read
-      pull-requests: read
-      id-token: write
+      issues: write
+      pull-requests: write
+    env:
+      OPENCODE_MODEL: opencode/deepseek-v4.1-flash-free
     steps:
-      - name: Check run limit
-        id: limit
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          EVENT_NAME: ${{ github.event_name }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
-          IS_PULL_REQUEST: ${{ github.event.issue.pull_request != null }}
-          REVIEW_PR_NUMBER: ${{ github.event.pull_request.number }}
-          MAX_RUNS_PER_PR: ${{ vars.OPENCODE_MAX_RUNS_PER_PR || '3' }}
-          SERVER_URL: ${{ github.server_url }}
-          RUN_ID: ${{ github.run_id }}
-        run: |
-          set -euo pipefail
-
-          if [[ "$EVENT_NAME" == "issue_comment" && "$IS_PULL_REQUEST" != "true" ]]; then
-            echo "allowed=true" >> "$GITHUB_OUTPUT"
-            echo "Ограничение на PR не применяется: событие в issue."
-            exit 0
-          fi
-
-          pr_number="${REVIEW_PR_NUMBER:-$ISSUE_NUMBER}"
-          if [[ ! "$pr_number" =~ ^[0-9]+$ ]]; then
-            echo "::error::Не удалось определить номер PR."
-            exit 1
-          fi
-          if [[ ! "$MAX_RUNS_PER_PR" =~ ^[1-9][0-9]*$ ]]; then
-            echo "::error::OPENCODE_MAX_RUNS_PER_PR должен быть целым положительным числом, получено: $MAX_RUNS_PER_PR"
-            exit 1
-          fi
-
-          head_sha=$(gh api "repos/$REPO/pulls/$pr_number" --jq '.head.sha')
-          if [[ -z "$head_sha" ]]; then
-            echo "::error::Не удалось определить head SHA PR #$pr_number."
-            exit 1
-          fi
-          run_url="$SERVER_URL/$REPO/actions/runs/$RUN_ID"
-
-          count_comments() {
-            local endpoint="$1"
-            gh api --paginate "repos/$REPO/$endpoint" --jq '
-              .[] | select(
-                (.author_association == "OWNER" or
-                 .author_association == "MEMBER" or
-                 .author_association == "COLLABORATOR") and
-                (.body | test("/oc|/opencode"; "i"))
-              ) | .id
-            ' | wc -l | tr -d '[:space:]'
-          }
-
-          issue_count=$(count_comments "issues/$pr_number/comments")
-          review_count=$(count_comments "pulls/$pr_number/comments")
-          count=$((issue_count + review_count))
-
-          echo "PR #$pr_number, head SHA: $head_sha"
-          echo "Использовано запусков на PR: $count, лимит: $MAX_RUNS_PER_PR"
-          echo "Логи запуска: $run_url"
-          if (( count <= MAX_RUNS_PER_PR )); then
-            echo "allowed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "allowed=false" >> "$GITHUB_OUTPUT"
-            echo "::error title=Лимит запусков OpenCode::Лимит запусков OpenCode на PR #$pr_number исчерпан ($count > $MAX_RUNS_PER_PR). Модель не вызывается. Head SHA: $head_sha. Логи: $run_url"
-            {
-              echo "### OpenCode: лимит запусков исчерпан"
-              echo ""
-              echo "**Причина:** на PR #$pr_number найдено запускающих комментариев: $count при лимите $MAX_RUNS_PER_PR. Вызов модели пропущен."
-              echo ""
-              echo "- **Head SHA:** \`$head_sha\`"
-              echo "- **Логи запуска:** $run_url"
-            } >> "$GITHUB_STEP_SUMMARY"
-            exit 1
-          fi
-
-      - name: Checkout repository
-        if: steps.limit.outputs.allowed == 'true'
+      - name: Checkout workflow scripts
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 1
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
           persist-credentials: false
 
-      - name: Run OpenCode
-        if: steps.limit.outputs.allowed == 'true'
-        uses: anomalyco/opencode/github@17b79f4e0c16dcff200b0417567ed22aeb2d7166 # github-v1.2.28
+      - name: Preflight command
+        id: preflight
         env:
-          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          HAS_AGENT_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN != '' }}
+          MAX_RUNS_PER_PR: ${{ vars.OPENCODE_MAX_RUNS_PER_PR || '3' }}
+        run: node scripts/agent/preflight-comment.mjs
+
+      - name: Checkout same-repo PR head
+        if: steps.preflight.outputs.allowed == 'true' && steps.preflight.outputs.is_pr == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          model: opencode/deepseek-v4.1-flash-free
-          share: "false"
+          ref: ${{ steps.preflight.outputs.head_sha }}
+          path: pr
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install OpenCode CLI
+        if: steps.preflight.outputs.allowed == 'true'
+        run: node scripts/agent/install-opencode.mjs
+
+      - name: Run OpenCode command handler
+        if: steps.preflight.outputs.allowed == 'true'
+        env:
+          AGENT_REPORT_DIR: ${{ runner.temp }}/agent-reports
+          PR_WORKSPACE: ${{ github.workspace }}/pr
+          GH_TOKEN: ${{ github.token }}
+          AGENT_GITHUB_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          IS_PR: ${{ steps.preflight.outputs.is_pr }}
+          ISSUE_NUMBER: ${{ steps.preflight.outputs.issue_number }}
+          PR_NUMBER: ${{ steps.preflight.outputs.pr_number }}
+          PR_HEAD_SHA: ${{ steps.preflight.outputs.head_sha }}
+          PR_HEAD_REF: ${{ steps.preflight.outputs.head_ref }}
+          DEFAULT_BRANCH: ${{ steps.preflight.outputs.default_branch }}
+        run: node scripts/agent/comment.mjs
+
+      - name: Upload OpenCode command artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: agent-opencode-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/agent-reports
+          retention-days: 14
+          if-no-files-found: ignore

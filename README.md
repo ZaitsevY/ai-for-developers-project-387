@@ -60,8 +60,8 @@
 ├── packages
 │   ├── api-spec            # TypeSpec-контракт и сгенерированный OpenAPI
 │   └── api-client          # сгенерированный SDK и Zod-схемы
-├── scripts                 # setup, verify-codegen, lint-workflows, smoke, browser-test, performance
-├── docs                    # архитектура, quality gates и детали реализации
+├── scripts                 # setup, verify-codegen, lint-workflows, smoke, browser-test, performance, agent
+├── docs                    # архитектура, quality gates, agent workflows и self-assessment
 ├── mise.toml               # версии инструментов, задачи, hooks, daemons
 ├── hk.pkl                  # Git pre-commit hook через hk
 ├── Dockerfile
@@ -212,69 +212,114 @@ Prettier. В CI Linux-джоба загружает его как артефак
 
 ## Агент OpenCode в issues и PR
 
-В репозитории подключён workflow [`.github/workflows/opencode.yml`](.github/workflows/opencode.yml):
-по комментарию с упоминанием агент читает репозиторий и отвечает в том же issue или PR.
+Агентские workflows используют закреплённый OpenCode CLI `1.19.6` (Linux x64, установка из
+npm-тарболла с проверкой `sha512`) и модель `opencode/deepseek-v4.1-flash-free` с секретом
+`OPENCODE_API_KEY`. Полное описание архитектуры, безопасности и ограничений —
+[docs/agents/workflows.md](docs/agents/workflows.md).
 
-**События.** `issue_comment` (`created`) и `pull_request_review_comment` (`created`).
-Событие `issue_comment` покрывает и комментарии в PR. Workflow берётся из ветки по
-умолчанию, поэтому правки в нём действуют только после merge в `main`.
+### Токены и секреты
 
-**Доступ.** Job выполняется, только если автор комментария — `OWNER`, `MEMBER` или
-`COLLABORATOR`; остальные получают `skipped`. Комментарий бота `opencode-agent[bot]`
-этому условию не соответствует, поэтому агент не запускает сам себя. Токен GitHub App
-`opencode-agent` выдаётся через OIDC: `id-token: write` объявлен на уровне job,
-`contents: read` — на уровне workflow.
+| Имя                    | Где хранится             | Зачем                                                                                                                                                                     |
+| ---------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GITHUB_TOKEN`         | встроенный токен Actions | Комментарии, метки, публикация ревью, чтение issues/PR/файлов; выдаётся минимальными `permissions` job                                                                    |
+| `AGENT_GITHUB_TOKEN`   | секрет репозитория (PAT) | Push ветки и создание PR агентом: fine-grained PAT с `Contents: read/write`, `Pull requests: read/write`, `Metadata: read`; нужен, чтобы на PR запускались CI и авторевью |
+| `OPENCODE_API_KEY`     | секрет репозитория       | Вызов модели OpenCode                                                                                                                                                     |
+| `RELEASE_PLEASE_TOKEN` | секрет репозитория       | Release-please (см. раздел «Релизы»)                                                                                                                                      |
 
-**Модель.** `opencode/deepseek-v4.1-flash-free`, ключ хранится в секрете
-`OPENCODE_API_KEY`. Сессия приватная (`share: "false"`), хотя репозиторий публичный.
-Версия CLI закреплена через `VERSION: "1.19.6"`: action v1.2.28 вызывает
-`opencode github run`, который удалён в opencode 2.x.
+`AGENT_GITHUB_TOKEN` необязателен для ответов без правок; без него команды `fix` завершаются
+понятным комментарием и ошибкой preflight. Для доступа модели к репозиторию секреты GitHub в
+дочерний процесс не передаются.
 
-**Ограничения запуска.** `timeout-minutes: 30`; `concurrency` — по номеру issue или PR,
-без отмены уже начатого запуска. Оба action закреплены полными SHA с версией в
-комментарии. `opencode.json` в корне запрещает агенту обращаться к путям вне checkout
-(`permission.external_directory: "deny"`).
+### Интерактивные команды
 
-**Лимит запусков на PR.** Перед checkout и вызовом модели шаг `Check run limit` считает
-запускающие комментарии (`/oc` или `/opencode`) от `OWNER`/`MEMBER`/`COLLABORATOR` в
-обычных и review-комментариях PR. По умолчанию разрешено не больше 3 запусков на PR;
-порог задаётся переменной репозитория `OPENCODE_MAX_RUNS_PER_PR` (целое положительное
-число). При превышении лимита шаг проверки получает head SHA PR через API GitHub, пишет
-причину отказа («лимит запусков OpenCode на PR исчерпан»), счётчик, лимит, head SHA и
-ссылку на логи запуска в лог, аннотацию `::error` и summary job, затем завершается с
-ошибкой. Checkout и `Run OpenCode` пропускаются: модель не вызывается. На обычные issue
-лимит не распространяется.
+Workflow [`.github/workflows/opencode.yml`](.github/workflows/opencode.yml) срабатывает на
+`issue_comment` и `pull_request_review_comment`, только если автор комментария — `OWNER`,
+`MEMBER` или `COLLABORATOR`. Сначала из ветки по умолчанию загружаются доверенные скрипты,
+затем preflight проверяет команду, автора, состояние PR, fork и лимит запусков. Для
+same-repo PR код PR выкладывается в отдельный подкаталог `pr/`, поэтому изменённые в PR
+скрипты и промпты не исполняются с секретами.
 
-**Команды (`mentions`).** Action реагирует на два триггера без учёта регистра:
-`/opencode` и `/oc`. Текст после упоминания — задача агенту. Набор явно:
+Команды `/oc` и `/opencode` распознаются без учёта регистра как отдельное слово, поэтому
+`/oc` не срабатывает внутри слова вроде `/octopus`. Префикс `fix` после команды включает
+режим правок:
 
-| Команда                  | Где                           | Что делает                                  |
-| ------------------------ | ----------------------------- | ------------------------------------------- |
-| `/oc explain this issue` | issue или комментарий в PR    | разбирает задачу и отвечает объяснением     |
-| `/opencode fix this`     | issue                         | создаёт ветку, вносит правки и открывает PR |
-| `/oc <задача>`           | комментарий к строкам в PR    | правит код с учётом файла, строк и диффа    |
-| `/opencode <задача>`     | issue, PR, review-комментарий | общая форма: любой запрос агенту            |
+| Команда                                       | Где                                            | Что делает                                                                                                                          |
+| --------------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `/oc <вопрос>` или `/opencode <вопрос>`       | issue, комментарий в PR или review-комментарий | Отвечает по контексту без изменения файлов                                                                                          |
+| `/oc fix <задача>` / `/opencode fix <задача>` | issue                                          | Создаёт или переиспользует ветку `agent/issue-<n>`, вносит правки, делает Conventional Commit, пушит и открывает PR с `Closes #<n>` |
+| `/oc fix <задача>` / `/opencode fix <задача>` | комментарий в PR                               | Вносит правки в head-ветку PR и пушит новый коммит                                                                                  |
+| `/oc fix <задача>` / `/opencode fix <задача>` | review-комментарий к строке PR                 | Учитывает файл, строку и `diff_hunk`, коммитит в head-ветку PR и отвечает в тред                                                    |
 
-Упоминание может стоять и в конце фразы, например
-`Delete the attachment from S3 when the note is removed /oc`.
+Без `fix` у агента только инструменты чтения (`read`, `glob`, `grep`, `list`); с `fix`
+добавляется `edit`, но `bash` и внешние сети запрещены. `OPENCODE_CONFIG_CONTENT` и
+`OPENCODE_DISABLE_PROJECT_CONFIG=true` изолируют запуск от проектного `opencode.json` (Render
+MCP) и отключают шаринг сессии. Промпты лежат в `docs/agents/prompts/`.
 
-**Результаты проверки.**
+Лимит — не больше `OPENCODE_MAX_RUNS_PER_PR` (переменная репозитория, по умолчанию `3`)
+запускающих комментариев от доверенных ролей на PR. При превышении модель не вызывается:
+preflight пишет `::error`, summary, причину, счётчик, лимит, head SHA и ссылку на логи, а также
+комментарий в PR. Fork PR не выкладываются и получают объясняющий комментарий. Коммиты и
+ветки создаются по Conventional Commits; тело PR заполняется по шаблону
+`.github/PULL_REQUEST_TEMPLATE.md`.
 
-| Событие                                 | Запуск                                                                                            | Итог                                |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `/oc explain this issue` в issue #2     | [49117394666](https://github.com/ZaitsevY/ai-for-developers-project-387/actions/runs/49117394666) | success, 2m37s                      |
-| повтор после добавления `opencode.json` | [49119369076](https://github.com/ZaitsevY/ai-for-developers-project-387/actions/runs/49119369076) | success, 3m03s                      |
-| комментарий агента, а не человека       | [49117656047](https://github.com/ZaitsevY/ai-for-developers-project-387/actions/runs/49117656047) | skipped — сработала проверка автора |
+### Автотриаж issues
 
-Ответы агента: [issuecomment-7673477500](https://github.com/ZaitsevY/ai-for-developers-project-387/issues/2#issuecomment-7673477500)
-и [issuecomment-7673806277](https://github.com/ZaitsevY/ai-for-developers-project-387/issues/2#issuecomment-7673806277).
-В обоих случаях он назвал верные файлы и границы транзакции: `db.runExclusive` в
-`booking-service.ts`, `Mutex` в `database.ts`, полуинтервалы `rangesOverlap` в `slots.ts`.
+Workflow [`.github/workflows/agent-triage.yml`](.github/workflows/agent-triage.yml) запускается
+на `issues: [opened, edited, reopened]` (кроме issue от ботов). Агент читает репозиторий по
+промпту [`docs/agents/prompts/triage.md`](docs/agents/prompts/triage.md) и возвращает строгий
+JSON с одной из пяти канонических меток (`needs-triage`, `needs-info`, `ready-for-agent`,
+`ready-for-human`, `wontfix`), уверенностью и комментарием. Workflow:
 
-Сам workflow проверяется `jactionlint` в составе `mise run lint:workflows` и
-`mise run check`. Единственная неизбежная находка `dangerous-triggers` (триггер по
-комментарию) принята узким исключением в [`.github/jactionlint.yaml`](.github/jactionlint.yaml)
-до 2027-06-30.
+- создаёт отсутствующую метку (если её нет в репозитории), выставляет выбранную и снимает
+  остальные метки triage;
+- обновляет один комментарий с маркером `<!-- agent-triage:start -->` (повторный триаж после
+  редактирования не плодит комментарии);
+- при ошибке модели или невалидном JSON ставит `needs-triage`, публикует комментарий с
+  причиной и завершает job с ошибкой (непустой failed run), сохраняя артефакт.
+
+### Авторевью pull request
+
+Workflow [`.github/workflows/agent-review.yml`](.github/workflows/agent-review.yml) запускается
+на `pull_request: [opened, synchronize, reopened, ready_for_review]` и пропускает fork-PR,
+draft, ветки `release-please--*` и `renovate/*`. Доверенные скрипты берутся из ветки по
+умолчанию, PR — в изолированный `pr/`.
+
+Агент работает по промпту [`docs/agents/prompts/review.md`](docs/agents/prompts/review.md) и
+критериям [`REVIEW.md`](REVIEW.md), возвращает строгий JSON `{verdict, summary, comments}`.
+Inline-замечания публикуются только для файлов и строк из unified diff (валидация по
+добавленным и контекстным строкам новой версии); остальные переносятся в тело отчёта.
+Публикация — один review с `event: COMMENT` и маркером `<!-- agent-review: <head-sha> -->`;
+повторный запуск на тот же SHA дедуплицируется. При ошибке публикуется комментарий с причиной
+и job завершается ошибкой.
+
+### Плановый агентский отчёт
+
+Workflow [`.github/workflows/agent-report.yml`](.github/workflows/agent-report.yml) запускается
+по расписанию раз в сутки (`0 6 * * *`) и вручную через `workflow_dispatch`; параллельные
+запуски ограничены `concurrency`. Агент работает по промпту
+[`docs/agents/prompts/scheduled-report.md`](docs/agents/prompts/scheduled-report.md) и
+возвращает строгий JSON с находками и стабильными `id`.
+
+Отчёт складывается в `runner.temp/agent-reports` (не в Git) и загружается артефактом
+`agent-report-<run_id>-<attempt>`: `report.md`, `report.json`, снимок контекста `context.md`,
+промпт и JSONL-события запуска. По каждой новой находке создаётся issue с меткой
+`agent-finding` и маркером `<!-- agent-report-finding: <id> -->`; открытые issues с тем же
+маркером переиспользуются, поэтому повторный отчёт не создаёт дубликатов. Метка
+`agent-finding` создаётся автоматически при отсутствии. Отчёты в репозиторий не коммитятся;
+артефакты хранятся 30 дней.
+
+### Локальная проверка агентских скриптов
+
+Workflows вызывают `node scripts/agent/*.mjs` на системном Node.js `ubuntu-latest` и `gh`
+без `mise run setup`. Синтаксис и чистоту кода проверяют `mise run lint`, workflows —
+`mise run lint:workflows` (jactionlint + узкое исключение в `.github/jactionlint.yaml`),
+мёртвый код — `mise run knip`, полный набор — `mise run check`. Для локального прогона можно
+задать `OPENCODE_BIN` на закреплённый бинарник OpenCode и `AGENT_REPORT_DIR` во временный
+каталог; реальные `gh`-вызовы меняют issues/PR, поэтому для экспериментов используйте
+отдельный репозиторий или фейковый `gh`.
+
+Самооценка выполнения требований и остаточные ручные шаги —
+[docs/agent-self-assessment.md](docs/agent-self-assessment.md).
 
 ## Соглашение о коммитах
 

@@ -76,3 +76,12 @@ Fullstack-приложение для записи на звонки: Fastify AP
 ### Domain docs
 
 Single-context: один `GLOSSARY.md` в корне плюс `docs/adr/`. См. `docs/agents/domain.md`.
+
+### Agent workflows
+
+Агентские workflows и промпты: `docs/agents/workflows.md`, `docs/agents/prompts/`, самооценка
+— `docs/agent-self-assessment.md`. Токены: `GITHUB_TOKEN` — комментарии, метки и ревью;
+`AGENT_GITHUB_TOKEN` (fine-grained PAT: Contents read/write, Pull requests read/write,
+Metadata read) — push веток и создание PR; `OPENCODE_API_KEY` — модель. Секреты не
+передаются дочернему процессу OpenCode, fork-PR не выкладываются, лимит запусков на PR —
+`OPENCODE_MAX_RUNS_PER_PR` (по умолчанию 3).
